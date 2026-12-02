@@ -13,13 +13,17 @@ from onet_import import TABLE_COLUMNS
 from onet_occupations import OccupationCatalog
 from onet_skills import ONET_DATA_DIR
 from careers import profile_text, rank_careers
+from resume_drafting import METHOD as DRAFT_METHOD, build_skill_index, draft_bullets
 
 
 MODEL_NAME = 'sentence-transformers/all-MiniLM-L6-v2'
 MODEL_PATH = Path(__file__).resolve().parent / 'models' / 'all-MiniLM-L6-v2'
 # Similarity cutoff tau for "does this posting match". Development baseline 0.60 until calibrated (PLAN.md Phase 1).
 MATCH_THRESHOLD = parse_threshold(os.getenv('IC_MATCH_THRESHOLD'))
-app = FastAPI(title='InternConnect AI Service')
+# Development conveniences (any localhost origin, the interactive API pages) stay off unless IC_ENV=development,
+# so a server that sets nothing is the safe one. start-local.cmd sets it for local work.
+DEVELOPMENT = os.getenv('IC_ENV', '').strip().lower() == 'development'
+app = FastAPI(title='InternConnect AI Service', **({} if DEVELOPMENT else {'docs_url': None, 'redoc_url': None, 'openapi_url': None}))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -27,7 +31,7 @@ app.add_middleware(
         for origin in os.getenv('IC_AI_ALLOWED_ORIGINS', '').split(',')
         if origin.strip()
     ],
-    allow_origin_regex=r'^https?://(localhost|127\.0\.0\.1)(:\d+)?$',
+    allow_origin_regex=r'^https?://(localhost|127\.0\.0\.1)(:\d+)?$' if DEVELOPMENT else None,
     allow_methods=['GET', 'POST'],
     allow_headers=['Content-Type'],
 )
@@ -153,6 +157,30 @@ def require_occupation_catalog() -> OccupationCatalog:
     if any(not (ONET_DATA_DIR / name).is_file() for name in TABLE_COLUMNS):
         raise HTTPException(503, 'Import the O*NET ZIP with download_onet_data.py and restart the service.')
     return get_occupation_catalog()
+
+
+@lru_cache(maxsize=1)
+def get_skill_index():
+    return build_skill_index(get_onet_skill_catalog())
+
+
+class ReportRequest(BaseModel):
+    report: str = Field(min_length=1, max_length=30000)
+
+    @field_validator('report')
+    @classmethod
+    def not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError('Provide the report text.')
+        return value
+
+
+@app.post('/api/resume/draft')
+def draft_resume(request: ReportRequest) -> dict:
+    """Draft resume bullets from one approved report. Rule-based: no language model and nothing invented."""
+    catalog = get_onet_skill_catalog()
+    return {'method': DRAFT_METHOD, 'onet_version': '31.0', 'skills_available': bool(catalog),
+            'bullets': draft_bullets(request.report, get_skill_index())}
 
 
 @app.get('/health')

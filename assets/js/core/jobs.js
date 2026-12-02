@@ -35,6 +35,31 @@ function cacheDatabaseApplications(applications){
     localStorage.setItem(JOB_APPS_KEY, JSON.stringify(all));
 }
 function submittedResume(key){ return applicationResumeSnapshots[key] || getJSON('ic_resume', {})[key]; }
+// Resume shown to whoever reviews an application: self-declared (Resume Builder); jobs also get the system-generated Verified entries
+function resumeHtml(key, name, withVerified){
+    const r = submittedResume(key) || {}, f = r.fields || {};
+    const sec = (t, body) => body ? '<div class="py-2.5"><div class="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400 mb-1">' + t + '</div>' + body + '</div>' : '';
+    const text = (v) => v ? '<p class="text-[12.5px] text-slate-700 whitespace-pre-line">' + esc(v) + '</p>' : '';
+    const chips = (l) => (l || []).length ? '<div class="flex flex-wrap gap-1.5">' + l.map(x => '<span class="tag-chip">' + esc(x) + '</span>').join('') + '</div>' : '';
+    let html = '<div class="text-[11px] font-semibold text-slate-600 bg-slate-100 inline-block px-2 py-0.5 rounded-full mb-1">Self-declared</div>'
+      + '<div class="font-semibold text-slate-900">' + esc(f['ed-name'] || name) + '</div><div class="text-[12px] text-slate-500">' + esc([f['ed-email'], f['ed-phone']].filter(Boolean).join(' · ')) + '</div>'
+      + (r.savedAt ? '' : '<p class="text-[12px] text-amber-600 mt-2">This student has not saved a resume yet.</p>')
+      + '<div class="divide-y divide-slate-100">' + sec('Objective', text(f['ed-objective'])) + sec('Soft skills', chips(r.soft)) + sec('Technical skills', chips(r.hard))
+      + sec('Education', text(f['ed-education'])) + sec('Work experience', text(f['ed-workexp']))
+      + sec('Thesis / project', r.thesisOn ? text([f['ed-thesisTitle'], f['ed-thesisRole']].filter(Boolean).join(' · ')) : '')
+      + sec('Certifications', r.certsOn ? text((r.certs || []).map(c => c.filter(Boolean).join(' · ')).join('\n')) : '')
+      + sec('Volunteer work', text(f['ed-volunteer'])) + sec('Awards', text(f['ed-awards']))
+      + (r.pdfData ? sec('Uploaded resume', '<button type="button" data-resume-download="' + esc(key) + '" class="text-[12.5px] font-medium text-sky-600 hover:underline">Download ' + esc(r.pdf) + '</button>') : '')
+      + (r.custom || []).map(c => sec(esc(c.title || 'Other'), text(c.text))).join('') + '</div>';
+    if(withVerified){
+        // A database application carries the bullets approved when it was sent.
+        const ver = key.startsWith('application-') ? (r.verified || []).map(line => ['', line])
+            : allTaskIds().flatMap(id => taskSubmissions(id).filter(x => x.name === name).flatMap(resumeLines).map(line => [taskInfo(id).title, line]));
+        html += '<div class="mt-3 border-t border-slate-200 pt-3"><div class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 inline-block px-2 py-0.5 rounded-full mb-2"><i class="fa-solid fa-circle-check mr-1"></i>System-generated · verified by the OJT coordinator</div>'
+          + (ver.length ? ver.map(([t, b]) => '<div class="flex justify-between gap-3 text-[12.5px] text-slate-700 py-1"><p>' + esc(b) + '</p><span class="text-[10.5px] text-slate-400 whitespace-nowrap">' + esc(t) + '</span></div>').join('') : '<p class="text-[12px] text-slate-400">No verified OJT entries.</p>') + '</div>';
+    }
+    return html;
+}
 const PROGRAM_COURSE = {'BS Computer Science': 'BSCS', 'BS Hospitality Management': 'BSHM', 'BS Business Administration': 'BSBA'};
 const JM_DEFAULT_SKILLS = ['Communication', 'Python', 'SQL', 'Canva'];
 const jmKey = (me) => ((me || {}).email || (me || {}).name || '').toLowerCase();

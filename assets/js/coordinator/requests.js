@@ -6,12 +6,20 @@ function pendingCard(u){
         ? '<div class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 text-[12px] font-semibold flex items-center justify-center">' + profilePictureContent(u) + '</div>'
         : '<div class="w-9 h-9 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center"><i class="fa-solid fa-building"></i></div>';
     const when = u.requestedAt ? 'requested ' + formatDate(u.requestedAt) : 'new sign up';
+    // Typing an existing company name joins that company, so say so before the coordinator approves.
+    const shared = !isStudent && u.sameCompanyAccounts > 0
+        ? '<div class="text-[11.5px] text-amber-700 mt-0.5"><i class="fa-solid fa-circle-info mr-1"></i>Joins the existing company ' + esc(u.company || '')
+          + ' (' + u.sameCompanyAccounts + ' other account' + (u.sameCompanyAccounts === 1 ? '' : 's') + '). Approve only if they work there.</div>'
+        : !isStudent && u.joinsManaged
+        ? '<div class="text-[11.5px] text-amber-700 mt-0.5"><i class="fa-solid fa-circle-info mr-1"></i>You manage ' + esc(u.company || '')
+          + ' without an account. Approving gives this person its postings, applicants and files. Approve only if they work there.</div>'
+        : '';
     const meta = isStudent
-        ? esc(u.studentNumber || u.email || '') + ' · ' + when
+        ? (u.alumniRequest ? 'Alumni sign-up, graduated ' + esc(String(u.graduationYear || '')) + ' · ' : '') + esc(u.studentNumber || u.email || '') + ' · ' + when
         : (u.contact ? 'Requested link · ' + esc(u.contact) : esc(u.email || '') + ' · ' + when);
     const id = u.sample ? ' data-sample="' + u.sample + '"' : ' data-email="' + esc(u.email) + '"';
-    return '<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex items-center justify-between gap-3"' + id + ' data-userrole="' + u.role + '" data-name="' + esc(title) + '">'
-      + '<div class="flex items-center gap-3">' + avatar + '<div><div class="font-semibold text-slate-900 text-sm">' + esc(title) + '</div><div class="text-[11.5px] text-slate-400">' + meta + '</div></div></div>'
+    return '<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex items-center justify-between gap-3"' + id + ' data-userrole="' + u.role + '" data-name="' + esc(title) + '"' + (u.alumniRequest ? ' data-alumni="true" data-class="' + esc(u.classCode) + '"' : '') + '>'
+      + '<div class="flex items-center gap-3">' + avatar + '<div><div class="font-semibold text-slate-900 text-sm">' + esc(title) + '</div><div class="text-[11.5px] text-slate-400">' + meta + '</div>' + shared + '</div></div>'
       + '<div class="flex gap-2 flex-shrink-0">'
       + '<button class="join-approve text-[12px] font-semibold text-white bg-emerald-500 hover:bg-emerald-600 px-3 py-1.5 rounded-md transition"><i class="fa-solid fa-check mr-1"></i>Approve</button>'
       + '<button class="join-reject text-[12px] font-semibold text-red-600 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-md transition"><i class="fa-solid fa-xmark mr-1"></i>Reject</button>'
@@ -21,7 +29,10 @@ function pendingCard(u){
 function renderJoinRequests(){
     const code = activeClassCode();
     const done = getJSON(SAMPLE_JOINS_KEY, []);
-    const real = getUsers().filter(u => u.classCode === code && u.status === 'pending')
+    // Graduates choose a program, not a class, so their requests show whichever of this coordinator's classes is selected.
+    const mine = getClasses(), email = (currentCoordinator().email || '').toLowerCase();
+    const isGraduate = u => !!u.alumniRequest && String(mine[u.classCode]?.coordinator || '').toLowerCase() === email;
+    const real = getUsers().filter(u => u.status === 'pending' && (u.classCode === code || isGraduate(u)))
         .sort((a, b) => (b.requestedAt || '').localeCompare(a.requestedAt || ''));
     const samples = !(getJSON('ic_session', {}) || {}).databaseAccount && code === SEED_CODE ? SAMPLE_JOINS.filter(x => !done.includes(x.sample)) : [];
     const fill = (id, role, empty) => {
@@ -56,7 +67,7 @@ document.addEventListener('click', async (e) => {
         card.querySelectorAll('button').forEach(button => { button.disabled = true; });
         try{
             const decide = isPartner ? window.ICCoordinatorApi.decidePartner : window.ICCoordinatorApi.decide;
-            await decide(activeClassCode(), email, approve ? 'approve' : 'reject');
+            await decide(card.dataset.class || activeClassCode(), email, approve ? 'approve' : 'reject');
             await window.syncCoordinatorState();
         }catch(error){
             showToast(error.message || 'Could not update this request. Refresh and try again.', 'warn');
@@ -82,7 +93,7 @@ document.addEventListener('click', async (e) => {
     logAudit((approve ? 'Approved ' : 'Rejected ') + name + (isPartner ? "'s partner link request" : "'s request to join") + ' (' + activeClassCode() + ')', approve ? 'Success' : 'Deleted');
     renderJoinRequests();
     updateSidebarRequestBadge();
-    if(approve) showToast(name + (isPartner ? ' approved and added to the Partner & MOA Directory.' : ' approved and added to the class.'), 'success');
+    if(approve) showToast(name + (isPartner ? ' approved and added to the Partner & MOA Directory.' : card.dataset.alumni ? ' approved as alumni.' : ' approved and added to the class.'), 'success');
     else showToast(name + "'s request was rejected.", 'warn');
 });
 
@@ -140,7 +151,7 @@ function processAlumniRequest(email, action){
             return;
         }
         if(!hasDoc(placement.company, placement.name, 'Supervisor evaluation')){
-            showToast('Upload the signed supervisor evaluation of ' + esc(req.studentName) + ' to their vault folder first.', 'warn');
+            showToast('Upload the signed supervisor evaluation of ' + req.studentName + ' to their vault folder first.', 'warn');
             return;
         }
         updateUser(email, 'student', {status:'alumni', alumniApprovedAt: todayISO(), completedAt: todayISO(), employment: 'seeking'});

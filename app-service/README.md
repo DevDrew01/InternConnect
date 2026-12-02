@@ -32,7 +32,25 @@ Student, coordinator and partner authentication and login limits are enforced by
 
 ## Coordinator accounts and batch ownership
 
-Run `manage.py init` again to add coordinator tables, then restart the API. Register using the existing Coordinator pages and a NEW class code (the Generate button supplies one). Signup atomically creates the coordinator, initial batch and ownership link; duplicate email/code conflicts roll back the whole signup. Program, school and theme come from that account when it creates additional batches. Coordinator registration follows the existing self-registration behavior; the email confirmation code is still a testing stub and does not establish school employment.
+Run `manage.py init` again to add coordinator tables, then restart the API. Register using the existing Coordinator pages and a NEW class code (the Generate button supplies one). Signup atomically creates the coordinator, initial batch and ownership link; duplicate email/code conflicts roll back the whole signup. Program, school and theme come from that account when it creates additional batches. A newly registered coordinator is active at once and can sign in; there is no approval step (removed 2026-11-30 at the project owner's request), so anyone who can open the sign-up page can become a coordinator and have interns and partners join their class. A sign-up saved as `pending` before this change is activated at its next successful sign-in, or with this command (in a terminal that has the `IC_DB_*` variables set):
+
+```powershell
+ai-service\.venv\Scripts\python.exe app-service\manage.py approve-coordinator --email coordinator@example.com
+```
+
+An older sign-up that is still pending can be removed instead (only while its class has no interns or partner companies; the rejection is written to the audit table) so the email and code can be used again. There is no command or screen that removes or blocks an active coordinator:
+
+```powershell
+ai-service\.venv\Scripts\python.exe app-service\manage.py reject-coordinator --email coordinator@example.com
+```
+
+While an older sign-up is still pending, nobody can join its class.
+
+On the sign-in page, "Create an Account" shows two blocks, Intern and Organization; Organization then shows School Coordinator and Partnered Company. Each sign-up page has a small progress bar per page.
+
+Alumni (PLAN.md Phase 7A/7B): the "Alumni" block reuses the intern sign-up pages and posts to `POST /api/auth/alumni/register` (needs the `student_alumni` table: run `manage.py init`). Graduates give no class code: they pick a program, and the request goes to the longest-standing open class of an approved coordinator for that program (refused if there is none). That coordinator checks school records and approves it in Requests. Approved alumni see and apply to full-time and part-time jobs from their coordinator's classes, and cannot clock in or submit reports.
+
+Sign-up order (PLAN.md Phase 12): interns and partner companies enter the class code first. The page checks it with `GET /api/auth/class-code/{code}` (public; returns only program, school, theme and coordinator name; at most 30 checks per address per 10 minutes, counted in the API process), then asks for names, then email and password, and the account is created from that last page, so the password is never kept in browser storage. Interns no longer choose a program: the class code decides it. Coordinators fill names, school and program, then theme (Blue by default) and class code, then email and password. Any ordinary email ending is accepted (`.com.ph`, `.ph`, `.org`, `.net` ...); interns whose school email is not `@phinmaed.com` see a note but can continue. Partner companies pick an industry from a fixed list (`partner_auth.INDUSTRIES`, same list on the page), and the coordinator's Requests card says when a sign-up joins a company name that already has accounts.
 
 Sign in as Coordinator. Batch create/rename/archive/restore/delete and Close Batch now update MySQL. Each page validates the session and loads owned batches and student profiles before initializing the page. Students sign up using these class codes, and appear in Requests. Approve permits server login; Reject removes the pending signup so it can register again. The API denies changes to another coordinator's batches/students and prevents deleting populated or last remaining batches. Other OJT operations, partner-link approval, alumni approval and audit entries remain local prototype data.
 
@@ -52,7 +70,7 @@ Re-run `manage.py init` to add the student tables without deleting existing data
 ai-service\.venv\Scripts\python.exe app-service\manage.py add-batch --code PHINMA-CS-2026 --program 'BS Computer Science' --school 'PHINMA - St. Jude College Dasmariñas Cavite'
 ```
 
-Restart the API, then use the existing Student registration pages. Signup stores the identity and hashed password in MySQL and redirects to login with a pending-approval message. The class must exist on the server, be active and match the student's program. Repeated emails return a conflict. The UI email confirmation code remains the existing `123456` testing stub; this is not production email verification.
+Restart the API, then use the existing Student registration pages. Signup stores the identity and hashed password in MySQL and redirects to login with a pending-approval message. The class must exist on the server and be active, and its coordinator (if it has one) must be approved; the class decides the student's program. Repeated emails return a conflict. The UI email confirmation code remains the existing `123456` testing stub; this is not production email verification.
 
 Use the coordinator's Requests page to approve students. The trusted server terminal also retains the administration command:
 
@@ -78,7 +96,7 @@ Start the app API in the same terminal as the database environment variables:
 ai-service\.venv\Scripts\python.exe -m uvicorn main:app --app-dir app-service --host 0.0.0.0 --port 8001
 ```
 
-The AI service stays in its own terminal on port 8000. Visit /health on port 8001: it must return status: ok and database: mysql. Health now checks all implemented account, session, batch, login-limit and posting tables without reading user records. Missing tables return a database-unavailable error; run `manage.py init` with the database setup credentials, then restart the API. This checks table availability, not a complete registration/approval flow. API documentation is at /docs. Restarting the API does not erase postings.
+The AI service stays in its own terminal on port 8000. Visit /health on port 8001: it must return status: ok and database: mysql. Health now checks all implemented account, session, batch, login-limit and posting tables without reading user records. Missing tables return a database-unavailable error; run `manage.py init` with the database setup credentials, then restart the API. This checks table availability, not a complete registration/approval flow. In development mode only (`$env:IC_ENV = 'development'`), API documentation is at /docs and any `localhost` or `127.0.0.1` website may call the API. `start-local.cmd` sets this mode; when you start the API yourself for local work, set it in the same terminal first. Without it the documentation pages are off and only the origins in `IC_APP_ALLOWED_ORIGINS` are allowed, so never set it on a public server. Restarting the API does not erase postings.
 
 ## Browser flow
 
@@ -118,6 +136,45 @@ Re-run `manage.py init` (or `start-local.cmd -InitDatabase`) to add three tables
 - **Holidays.** Coordinators manage holidays and no-work days per batch (`GET/POST /api/coordinator/holidays`, `DELETE /api/coordinator/holidays/{class_code}/{date}`). Holidays are never absences; adding one removes unreviewed absences recorded for that day.
 - **Absences.** A scheduled workday after deployment (starting the day after) and before today, with no clock-in and no holiday, is recorded in `attendance_absences` the first time attendance is read. Nothing is recorded for today, and no new absences are recorded once the required 486 hours are credited. The student can explain an absence; the coordinator excuses it or keeps it absent, and can undo that.
 - **Audit.** Clock events, flagged outcomes, reviews, excuses, explanations and holiday changes are written to the audit log in the same transaction as the change.
+
+## Resume bullets from approved reports
+
+Run `manage.py init` (adds `resume_drafts` and `resume_bullets`) and restart both services. After a report is approved, the app API asks the AI service (`IC_AI_URL`, default `http://127.0.0.1:8000`) to draft bullets with `POST /api/resume/draft`: rule-based, using only the intern's own words, with the O*NET skills named in each sentence. Opening the task again retries any report that could not be drafted. The coordinator approves (and may edit) or rejects each bullet on the task page, with optional ratings; a decided bullet cannot change. Only approved bullets appear on the intern's resume and in new job applications. There is no language model, correction request or rating export yet.
+
+### Tamper evidence
+
+Run `manage.py init` again (adds `resume_bullet_seals`). Approving a bullet saves a SHA-256 hash of what was stored and writes it to the audit trail. The task page marks each approved bullet "Seal verified" or warns that it changed, and a bullet that does not verify is kept off the resume and off new applications. To check everything (exit code 1 on any problem), or, once, to seal bullets approved before this existed (a bullet ever sealed is never re-sealed):
+
+```powershell
+ai-service\.venv\Scripts\python.exe app-service\manage.py verify-resume
+ai-service\.venv\Scripts\python.exe app-service\manage.py seal-resume-bullets
+```
+
+This reveals changes; it cannot prevent them, and a person who can rewrite the bullet, its seal and the audit entry together could hide one. Copies already stored in job applications are not checked.
+
+## Placement stages and signed documents
+
+Run `manage.py init` (adds `vault_verifications` and `placement_completions`) and restart the API. The vault holds endorsement and acceptance letters, signed DTRs and supervisor evaluations. A coordinator's upload counts at once; a partner's upload counts after the coordinator verifies that version in the vault. Statuses follow the evidence: Applied; Endorsed (verified endorsement); Accepted (both letters verified and the partner accepted); Deployed; Hours complete (486 credited hours and a verified DTR); Completed (the coordinator's decision, allowed only with a verified supervisor evaluation as well). Completion cannot be undone in the app and closes attendance. Other-party approval for edits is not built.
+
+## Security headers and checks
+
+Every API answer carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `Cross-Origin-Resource-Policy: same-site`, and `Cache-Control: no-store` unless the route sets its own. The website needs the same headers from its web server: `deploy/security-headers.conf` is a ready nginx snippet (not tried on a real server yet). A Content-Security-Policy is not set because the pages use the Tailwind browser build and inline scripts. `check-all.cmd` at the project root runs every automated check on a throwaway database.
+
+## Limits against abuse
+
+Counted per network address in the server memory (they reset when the API restarts). Sign-ups: `IC_SIGNUP_LIMIT` per 10 minutes (default 40, set high enough for a class signing up on one school network). Failed sign-ins: `IC_LOGIN_FAILURE_LIMIT` per 10 minutes (default 30), in addition to the per-email lockout of 5 failures. The public postings list allows 120 requests per 10 minutes. Requests larger than `IC_MAX_REQUEST_BYTES` (default 4,700,000, a little above two 2 MB signed scans) are refused with 413 before they are read. Behind a reverse proxy every visitor shares the proxy address unless uvicorn runs with `--proxy-headers` and the proxy is trusted; set this up before deployment. Dates shown to people use the Philippine calendar (`localtime.py`).
+
+## Other-party approval in the vault
+
+Run `manage.py init` (adds `vault_change_requests`) and restart the API. The uploader may replace or delete their own file. The other side (coordinator or company) uses **Request edit** or **Request delete**; the first side sees **Approve** and **Decline** and gets a notification. An approved delete happens at once (letters of a confirmed placement are still kept). An approved edit lets the requester replace the file one time; that replacement belongs to them, so a partner's replacement waits for the coordinator's verification. A signed agreement is never edited, only deleted: a company asking to delete its verified agreement needs the coordinator's approval. Declined requests can be asked again.
+
+## Companies without an account
+
+Run `manage.py init` (adds `managed_companies`) and restart the API. In Partner & MOA Directory, **Add partner** stores a company that will not use the portal. **Postings & applicants** lets the coordinator publish and close its postings, read the applicants' resumes and record Accepted or Not Selected (final). Its letters and agreements go in the vault and count at once. A company can be removed only while it has no open posting, application or file. If someone later signs up with the same company name, Requests warns the coordinator; once approved, that account handles the company and the coordinator can no longer act for it. Companies added in the browser before this change need one **Edit details > Save** to be stored.
+
+## Partner agreements (MOA / MOU)
+
+Run `manage.py init` (adds `company_agreements`) and restart the API. In a company vault, upload the signed agreement with the date it is valid until (PDF, JPG or PNG). A coordinator's upload counts at once; a partner's upload counts after the coordinator verifies it, and only one partner upload can wait at a time. The latest date among the counted agreements is the company's MOA date. The coordinator and the company's accounts get a notification from 90 days before that date and another once it has passed. An agreement is never edited: a renewal is a new upload. The uploader may delete their own upload, but a partner cannot delete a verified one.
 
 ## Acceptance checks
 

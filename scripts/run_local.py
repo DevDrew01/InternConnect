@@ -1,4 +1,5 @@
 """Keep local website and APIs in one terminal; stop children together on exit."""
+import os
 from pathlib import Path
 import socket
 import subprocess
@@ -25,7 +26,9 @@ def main():
     processes = []
     try:
         for name, _, args in SERVICES:
-            processes.append((name, subprocess.Popen([sys.executable, '-B', *args], cwd=ROOT)))
+            # These servers listen on 127.0.0.1 only, so they run in development mode unless IC_ENV says otherwise.
+            env = {**os.environ, 'IC_ENV': os.environ.get('IC_ENV') or 'development'}
+            processes.append((name, subprocess.Popen([sys.executable, '-B', *args], cwd=ROOT, env=env)))
         print('Starting InternConnect. Open http://127.0.0.1:5500/pages/auth/login.html after the APIs report ready.\nKeep this window open. Press Ctrl+C to stop all three services.', flush=True)
         while True:
             for name, process in processes:

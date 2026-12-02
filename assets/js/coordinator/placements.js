@@ -10,24 +10,29 @@ const AFTER_STEP = {'Deployed': 'Monitoring attendance', 'Hours complete': 'Read
 const placementOrder = (p) => { const i = PLACEMENT_STEPS.indexOf(p.status); return i < 0 ? 99 : i; };
 
 function scanChip(p, type, label){
-    const ok = p.databasePlacement || hasDoc(p.company, p.name, type);
+    const ok = p.databaseRecord ? p.databasePlacement || (p.documents || []).includes(type === 'Endorsement letter' ? 'endorsement' : 'acceptance') : hasDoc(p.company, p.name, type);
     return '<span class="inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full border '
       + (ok ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-slate-400 bg-slate-50 border-slate-200') + '" title="' + (ok ? 'Signed scan is in the vault' : 'No signed scan yet') + '">'
       + '<i class="fa-solid ' + (ok ? 'fa-check' : 'fa-minus') + ' text-[9px]"></i>' + label + '</span>';
 }
 function placementRow(p){
-    const next = p.databaseRecord ? (p.status==='Accepted'?NEXT_STEP.Accepted:null) : NEXT_STEP[p.status];
+    const missing = p.missing || [];
+    const next = !p.databaseRecord ? NEXT_STEP[p.status] : p.status === 'Accepted' ? NEXT_STEP.Accepted
+        : p.status === 'Hours complete' && !missing.length ? ['complete', 'Mark completed'] : null;
     const action = next
         ? '<button data-pl-act="' + next[0] + '" class="text-[11.5px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-2.5 py-1 rounded-md transition whitespace-nowrap">' + next[1] + '</button>'
           + (!p.databaseRecord && ['Applied', 'Endorsed', 'Accepted'].includes(p.status) ? '<button data-pl-act="decline" class="ml-2 text-[11px] text-slate-500 hover:text-red-600 whitespace-nowrap">Not accepted</button>' : '')
-        : '<span class="text-[11.5px] text-slate-400">' + (p.databaseRecord && p.status==='Applied' ? 'Awaiting partner decision' : p.databaseRecord && p.status==='Not placed' ? 'Student can apply through Job Matching' : p.status === 'Hours complete' ? (hasDoc(p.company, p.name, 'Supervisor evaluation') ? 'Ready to mark completed in the Roster' : 'Needs supervisor evaluation') : (AFTER_STEP[p.status] || '')) + '</span>';
+        : '<span class="inline-block min-w-[170px] text-[11.5px] text-slate-400">' + (p.databaseRecord && p.status==='Not placed' ? 'Student can apply through Job Matching' : p.databaseRecord ? (missing.length ? esc('Needs ' + missing.join(', ')) : esc(p.status)) : p.status === 'Hours complete' ? (hasDoc(p.company, p.name, 'Supervisor evaluation') ? 'Ready to mark completed in the Roster' : 'Needs supervisor evaluation') : (AFTER_STEP[p.status] || '')) + '</span>';
+    // A company without an account cannot answer, so the coordinator records its answer in the directory.
+    const answer = p.databaseRecord && p.managed && !p.partnerAccepted
+        ? '<a href="' + pages.partners + '?applicants=' + encodeURIComponent(p.company) + '" class="block text-[11px] font-semibold text-sky-600 hover:text-sky-700 mt-1">Record the company\'s answer</a>' : '';
     return '<tr data-name="' + esc(p.name) + '" data-email="' + esc(p.email || '') + '">'
       + '<td class="px-5 py-3"><a href="' + profileLink(p.name) + '" class="font-medium text-slate-900 hover:text-sky-700 hover:underline whitespace-nowrap">' + esc(p.name) + '</a>'
       + (p.studentNo ? '<div class="text-[10.5px] text-slate-400">' + esc(p.studentNo) + '</div>' : '') + '</td>'
       + '<td class="px-5 py-3 text-[13px] text-slate-600">' + (p.company ? esc(p.company) : '<span class="text-slate-400">—</span>') + '</td>'
       + '<td class="px-5 py-3">' + placementBadge(p.status) + '</td>'
       + '<td class="px-5 py-3"><div class="flex gap-1.5 flex-wrap">' + scanChip(p, 'Endorsement letter', 'Endorsement') + scanChip(p, 'Acceptance letter', 'Acceptance') + '</div></td>'
-      + '<td class="px-5 py-3">' + action + '</td>'
+      + '<td class="px-5 py-3">' + action + answer + '</td>'
       + '<td class="px-5 py-3 text-right whitespace-nowrap">'
       + (p.company ? '<button data-pl-act="files" class="text-[11.5px] font-medium text-slate-500 hover:text-sky-700"><i class="fa-solid fa-folder-open mr-1"></i>Files</button>' : '')
       + '<a href="' + profileLink(p.name) + '" class="ml-3 text-[11.5px] font-medium text-sky-600 hover:text-sky-700">Profile</a></td></tr>';
@@ -62,7 +67,17 @@ async function placementAction(name, act, email){
     };
     if(act === 'files'){ openInternFiles(p.company, p.name); return; }
     if(p.databaseRecord){
-        if(act!=='deploy' || p.status!=='Accepted') return showToast('The partner must accept this application before deployment.', 'info');
+        if(act==='complete'){
+            if(!await askConfirm('Mark the internship of ' + p.name + ' completed? Their attendance closes and this cannot be undone.')) return;
+            try{
+                await window.ICCoordinatorApi.completePlacement(p.email);
+                await window.syncCoordinatorState();
+                renderPlacements();
+                showToast(p.name + ' completed the internship.', 'success');
+            }catch(error){ showToast(error.message || 'Could not mark the internship completed.', 'warn'); }
+            return;
+        }
+        if(act!=='deploy' || p.status!=='Accepted') return showToast('Verify both signed letters and wait for the partner to accept first.', 'info');
         try{await window.ICSharedLetters.load(p.company);}catch(error){showToast(error.message || 'Shared letters could not be loaded.','warn');return;}
         const scans=ensureVault(p.company).files.filter(file=>file.sharedLetter && file.email===p.email);
         const endorsement=scans.find(file=>file.type==='Endorsement letter');
@@ -98,20 +113,20 @@ async function placementAction(name, act, email){
         if(needScan('Endorsement letter')) return;
         savePlacement(name, {status: 'Endorsed', history: history('Endorsed')});
         logAudit('Marked ' + name + ' as endorsed to ' + p.company);
-        showToast(esc(name) + ' marked as endorsed to ' + esc(p.company) + '.', 'success');
+        showToast(name + ' marked as endorsed to ' + p.company + '.', 'success');
     }
     if(act === 'accept'){
         if(needScan('Acceptance letter')) return;
         savePlacement(name, {status: 'Accepted', history: history('Accepted')});
         logAudit('Marked ' + name + ' as accepted by ' + p.company);
-        showToast(esc(name) + ' was accepted by ' + esc(p.company) + '. Confirm deployment when they start.', 'success');
+        showToast(name + ' was accepted by ' + p.company + '. Confirm deployment when they start.', 'success');
     }
     if(act === 'deploy'){
         openScheduleModal(p, 'Confirm deployment of ' + name, (sched) => {
             savePlacement(name, {status: 'Deployed', deployedAt: todayISO(), hours: p.hours || 0, schedule: sched, history: history('Deployed')});
             if(p.real) updateUser(p.email, 'student', {company: p.company});
             logAudit('Confirmed deployment of ' + name + ' to ' + p.company + ' (' + scheduleText(sched) + ')');
-            showToast(esc(name) + ' is now deployed and appears in the Roster. Attendance monitoring starts today.', 'success');
+            showToast(name + ' is now deployed and appears in the Roster. Attendance monitoring starts today.', 'success');
             renderPlacements();
         });
         return;
@@ -119,7 +134,7 @@ async function placementAction(name, act, email){
     if(act === 'decline'){
         if(!await askConfirm(p.company + ' did not accept ' + name + '? The student goes back to Not placed. Files in the vault are kept.')) return;
         savePlacement(name, {status: 'Not placed', company: '', history: history('Not placed', 'Not accepted by ' + p.company)});
-        showToast(esc(name) + ' is back to Not placed.', 'warn');
+        showToast(name + ' is back to Not placed.', 'warn');
     }
     renderPlacements();
 }
@@ -147,7 +162,7 @@ if(!document.getElementById('placementTbody')) return;
         savePlacement(applyTarget, {status: 'Applied', company, history: (p.history || []).concat({status: 'Applied', date: todayISO(), note: company})});
         closeModal(applyModal);
         renderPlacements();
-        showToast(esc(applyTarget) + "'s application to " + esc(company) + ' recorded. Upload the signed endorsement letter to their vault folder.', 'success');
+        showToast(applyTarget + "'s application to " + company + ' recorded. Upload the signed endorsement letter to their vault folder.', 'success');
     });
 }
 window.ICCore = window.ICCore || {};

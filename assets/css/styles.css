@@ -402,3 +402,18 @@ a.student-activity-row:focus-visible { outline:2px solid var(--accent); outline-
 .student-letter-row:hover .student-letter-view { background:#eff6ff; color:#2563eb; border-color:#bfdbfe; }
 .student-letter-row:focus-visible { outline:2px solid #3b82f6; outline-offset:3px; border-radius:6px; }
 .student-files-company { min-width:0; max-width:60%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#94a3b8; font-size:10.5px; }
+
+/* ============ Sign-up progress: one bar per page ============ */
+.signup-progress{display:flex;gap:6px;margin-bottom:20px;}
+.signup-progress span{flex:1;height:4px;border-radius:999px;background:#E2E8F0;}
+.signup-progress span.on{background:var(--b600,#0284C7);}
+.signup-progress span.now{animation:signup-light .5s ease;}
+@keyframes signup-light{from{background:#E2E8F0;}}
+@media (prefers-reduced-motion:reduce){.signup-progress span.now{animation:none;}}
+
+/* Profile photo: the sidebar and header profile blocks are buttons */
+[data-profile-trigger]{cursor:pointer;border-radius:8px;}
+[data-profile-trigger]:hover{opacity:.85;}
+[data-profile-trigger]:focus-visible{outline:2px solid var(--b400,#38BDF8);outline-offset:2px;}
+#profileDialog::backdrop{background:rgba(15,23,42,0.55);}
+#profileDialog{margin:auto;border:0;}

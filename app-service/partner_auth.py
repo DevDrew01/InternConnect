@@ -5,10 +5,16 @@ from pydantic import Field, field_validator
 import mysql.connector
 from db import database
 from security import hash_password, token_hash
-from student_auth import RegistrationProfile
+from student_auth import RegistrationProfile, open_batch, CLOSED_CODE, plain_text, signup_rate
+from localtime import local_date
 from coordinator_auth import coordinator, owned_batch, Decision
+from student_resume import Photo
 
 router = APIRouter()
+# Real industries, not school programs. The sign-up page offers the same list (assets/js/auth/registration-account.js).
+INDUSTRIES = ('Information Technology', 'Business Services', 'Banking and Finance', 'Hospitality and Tourism',
+              'Food and Beverage', 'Retail', 'Manufacturing', 'Healthcare', 'Education', 'Government',
+              'Media and Communications', 'Construction and Real Estate', 'Logistics and Transport', 'Other')
 PARTNER_QUERY = ('SELECT a.*,c.name AS company,c.class_code, '
                  "COALESCE(p.status,'active') AS status,COALESCE(p.category,'') AS category, "
                  "COALESCE(p.avatar,'') AS avatar,p.created_at,COALESCE(b.theme,'sky') AS theme "
@@ -42,21 +48,23 @@ class PartnerRegistration(RegistrationProfile):
 
     @field_validator('company', 'category')
     @classmethod
-    def required_text(cls, value):
+    def required_text(cls, value, info):
         if not value.strip():
             raise ValueError('This field is required.')
-        return value.strip()
+        if info.field_name == 'category' and value.strip() not in INDUSTRIES:
+            raise ValueError('Choose an industry from the list.')
+        return plain_text(value.strip())
 
 
-@router.post('/api/auth/partner/register', status_code=201)
+@router.post('/api/auth/partner/register', status_code=201, dependencies=[Depends(signup_rate)])
 def register(body: PartnerRegistration):
     encoded = hash_password(body.password)
     try:
         with database() as connection:
             cursor = connection.cursor(dictionary=True)
-            cursor.execute('SELECT b.code FROM student_batches b JOIN coordinator_batches o ON o.class_code=b.code WHERE b.code=%s AND b.status=\'active\' FOR UPDATE', (body.classCode,))
-            if not cursor.fetchone():
-                raise HTTPException(400, 'Invalid or inactive class code. Ask your coordinator for the correct one.')
+            # Partners are approved by the batch's coordinator, so the batch must have an approved one.
+            if not open_batch(cursor, body.classCode, need_coordinator=True, lock=True):
+                raise HTTPException(400, CLOSED_CODE)
             cursor.execute('INSERT INTO companies (name,class_code) VALUES (%s,%s) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)', (body.company, body.classCode))
             company_id = cursor.lastrowid
             cursor.execute('INSERT INTO partner_accounts (email,name,password_hash,company_id) VALUES (%s,%s,%s,%s)', (body.email, body.name, encoded, company_id))
@@ -68,13 +76,33 @@ def register(body: PartnerRegistration):
     return {'status': 'pending', 'message': 'Account created. Your coordinator must approve it before you can sign in.'}
 
 
+@router.put('/api/partner/profile/photo')
+def save_photo(body: Photo, account=Depends(partner)):
+    with database() as connection:
+        # Partners added by an administrator may have no profile row yet; they are already active.
+        connection.cursor().execute("INSERT INTO partner_profiles (account_id,category,avatar,status,created_at) VALUES (%s,'',%s,'active',UTC_TIMESTAMP()) "
+                                    'ON DUPLICATE KEY UPDATE avatar=VALUES(avatar)', (account['id'], body.avatar))
+    return {'ok': True}
+
+
 @router.get('/api/coordinator/partners')
 def partners(account=Depends(coordinator)):
     with database() as connection:
         cursor = connection.cursor(dictionary=True)
-        cursor.execute(PARTNER_QUERY + 'JOIN coordinator_batches o ON o.class_code=c.class_code WHERE o.coordinator_id=%s', (account['id'],))
+        listed = PARTNER_QUERY.replace('SELECT a.*,', 'SELECT a.*,EXISTS(SELECT 1 FROM managed_companies m WHERE m.company_id=a.company_id) AS managed,', 1)
+        cursor.execute(listed + 'JOIN coordinator_batches o ON o.class_code=c.class_code WHERE o.coordinator_id=%s', (account['id'],))
         rows = cursor.fetchall()
-    return {'partners': [dict(public_partner(row), requestedAt=row['created_at'].date().isoformat() if row['created_at'] else '') for row in rows]}
+    # Typing an existing company name joins that company, so the coordinator sees how many other accounts share it,
+    # and whether approving would hand over a company the coordinator has been managing.
+    per_company, in_use = {}, set()
+    for row in rows:
+        per_company[row['company_id']] = per_company.get(row['company_id'], 0) + 1
+        if row['status'] == 'active':
+            in_use.add(row['company_id'])
+    return {'partners': [dict(public_partner(row), requestedAt=local_date(row['created_at']).isoformat() if row['created_at'] else '',
+                              sameCompanyAccounts=per_company[row['company_id']] - 1,
+                              joinsManaged=bool(row.get('managed')) and row['status'] == 'pending' and row['company_id'] not in in_use)
+                         for row in rows]}
 
 
 @router.post('/api/coordinator/batches/{code}/partners/decision')

@@ -61,3 +61,21 @@ CLAUDE.local.md
 PLAN.md
 AGENTS.md
 .codex/
+Claude outputs/
+
+# Development-only files (kept on this PC, not published): notes, tests, check and test-account tools,
+# research evaluation tools, deployment drafts and a machine-specific recovery script
+docs/
+deploy/
+tests/
+ai-service/tests/
+app-service/test_*.py
+check-all.cmd
+scripts/check-all.ps1
+app-service/check_api.py
+app-service/e2e_check.py
+app-service/dev_accounts.py
+app-service/recover_mysql.py
+ai-service/benchmark.py
+ai-service/evaluate_matching.py
+ai-service/evaluation_sample/

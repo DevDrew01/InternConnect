@@ -47,7 +47,8 @@ function initStudentTaskRecords(me, mine, myTasks, mySub){
                 + (sub.status ? '<strong>' + sub.status + '</strong> · submitted ' + (sub.date ? formatDate(sub.date) : sub.meta.split(' · ')[0]) + (sub.status === 'Needs Revision' ? ' · edit your report and submit again' : '') : 'Submissions are closed.')
                 + (sub.feedback ? '<div class="mt-1">Coordinator: “' + esc(sub.feedback) + '”</div>' : '')
                 + (g ? '<div class="mt-1">Grade: ' + g.score + ' / ' + t.maxPoints + (g.feedback && g.feedback !== sub.feedback ? ' · ' + esc(g.feedback) : '') + '</div>' : '')
-                + (sub.status === 'Verified' ? '<div class="mt-1">Added to your Verified Resume: “' + esc(sub.bullet) + '”</div>' : '') + '</div>');
+                + resumeLines(sub).map(line => '<div class="mt-1">Added to your Verified Resume: “' + esc(line) + '”</div>').join('')
+                + (sub.databaseReport && sub.status === 'Verified' && !resumeLines(sub).length ? '<div class="mt-1">Resume bullets appear here after your coordinator approves them.</div>' : '') + '</div>');
         };
         renderMySub();
         btn.addEventListener('click', async () => {
@@ -77,8 +78,8 @@ function initStudentTaskRecords(me, mine, myTasks, mySub){
     // ---- Verified Resume: approved accomplishment reports ----
     const vbox = document.getElementById('pv-verified');
     if(vbox){
-        const ver = allTaskIds().map(id => [id, mySub(id)]).filter(([, x]) => x.status === 'Verified' && x.bullet);
-        vbox.innerHTML = ver.length ? ver.map(([id, x]) => '<div class="flex items-start justify-between gap-3 text-[13px] text-slate-600"><p>' + esc(x.bullet) + '</p><span class="text-[10.5px] text-slate-400 whitespace-nowrap">' + esc(taskInfo(id).title) + '</span></div>').join('')
+        const ver = allTaskIds().flatMap(id => resumeLines(mySub(id)).map(line => [id, line]));
+        vbox.innerHTML = ver.length ? ver.map(([id, line]) => '<div class="flex items-start justify-between gap-3 text-[13px] text-slate-600"><p>' + esc(line) + '</p><span class="text-[10.5px] text-slate-400 whitespace-nowrap">' + esc(taskInfo(id).title) + '</span></div>').join('')
             + '<p class="text-[10.5px] text-slate-400">Ask your coordinator if a verified entry needs changes.</p>'
             : '<p class="text-[12.5px] text-slate-400">Your approved accomplishment reports will appear here.</p>';
     }

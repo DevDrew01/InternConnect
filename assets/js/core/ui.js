@@ -4,7 +4,11 @@ function showToast(message, type){
     const el = document.createElement('div');
     el.className = 'toast ' + type;
     const icons = {success:'fa-circle-check', warn:'fa-triangle-exclamation', info:'fa-circle-info'};
-    el.innerHTML = '<i class="fa-solid ' + (icons[type] || icons.info) + '"></i><span>' + message + '</span>';
+    // The message is text, never markup: it often contains a name somebody typed at sign-up.
+    const icon = document.createElement('i'), words = document.createElement('span');
+    icon.className = 'fa-solid ' + (icons[type] || icons.info);
+    words.textContent = message == null ? '' : String(message);
+    el.append(icon, words);
     document.getElementById('toastContainer').appendChild(el);
     setTimeout(() => {
       el.classList.add('out');

@@ -4,7 +4,7 @@ import math
 import os
 import secrets
 from uuid import uuid4
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import JSONResponse
@@ -12,8 +12,10 @@ from pydantic import BaseModel, Field, field_validator
 import mysql.connector
 from db import database
 from security import verify_password, token_hash
-from student_auth import router as student_router, STUDENT_QUERY, public_student
-from coordinator_auth import router as coordinator_router, COORDINATOR_QUERY, public_coordinator
+from student_auth import router as student_router, lookup_router as class_code_router, STUDENT_QUERY, public_student, student, LookupLimiter, client_address
+from localtime import today
+from coordinator_auth import router as coordinator_router, COORDINATOR_QUERY, public_coordinator, coordinator
+from managed_partners import router as managed_partners_router, managed_company, record
 from partner_auth import router as partner_router, PARTNER_QUERY, public_partner, partner
 from student_resume import router as resume_router
 from applications import router as applications_router
@@ -22,12 +24,21 @@ from attendance import router as attendance_router
 from attendance_holidays import router as attendance_holidays_router
 from tasks import router as tasks_router
 from reports import router as reports_router
+from resume_bullets import router as resume_bullets_router
+from placement_stages import router as placement_stages_router
 from notifications import router as notifications_router
 from audit import router as audit_router
 from vault_letters import router as vault_letters_router
+from alumni import router as alumni_router, INTERN_POSTING, ALUMNI_POSTING, is_alumni, is_internship
+from agreements import router as agreements_router
+from vault_requests import router as vault_requests_router
 
-app = FastAPI(title='InternConnect App API')
+# Development conveniences (any localhost origin, the interactive API pages) stay off unless IC_ENV=development,
+# so a server that sets nothing is the safe one. start-local.cmd sets it for local work.
+DEVELOPMENT = os.getenv('IC_ENV', '').strip().lower() == 'development'
+app = FastAPI(title='InternConnect App API', **({} if DEVELOPMENT else {'docs_url': None, 'redoc_url': None, 'openapi_url': None}))
 app.include_router(student_router)
+app.include_router(class_code_router)
 app.include_router(coordinator_router)
 app.include_router(partner_router)
 app.include_router(resume_router)
@@ -37,14 +48,53 @@ app.include_router(attendance_router)
 app.include_router(attendance_holidays_router)
 app.include_router(tasks_router)
 app.include_router(reports_router)
+app.include_router(resume_bullets_router)
+app.include_router(placement_stages_router)
 app.include_router(notifications_router)
 app.include_router(audit_router)
 app.include_router(vault_letters_router)
+app.include_router(alumni_router)
+app.include_router(agreements_router)
+app.include_router(vault_requests_router)
+app.include_router(managed_partners_router)
 app.add_middleware(CORSMiddleware,
     allow_origins=[x.strip() for x in os.getenv('IC_APP_ALLOWED_ORIGINS', '').split(',') if x.strip()],
-    allow_origin_regex=r'^https?://(localhost|127\.0\.0\.1)(:\d+)?$',
+    allow_origin_regex=r'^https?://(localhost|127\.0\.0\.1)(:\d+)?$' if DEVELOPMENT else None,
     allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['Content-Type', 'Authorization'])
 bearer = HTTPBearer()
+# The largest valid request is a deployment with two signed scans of 2 MB each, sent as text. Anything bigger is refused
+# before it is read. (A reverse proxy should enforce the same cap in front of the app.)
+MAX_REQUEST_BYTES = int(os.getenv('IC_MAX_REQUEST_BYTES', '4700000'))
+# Failed sign-ins per network address, on top of the per-email lockout, so one address cannot try many accounts.
+login_failures = LookupLimiter(limit=int(os.getenv('IC_LOGIN_FAILURE_LIMIT', '30')), window=600)
+postings_limiter = LookupLimiter(limit=120, window=600)
+
+
+@app.middleware('http')
+async def limit_request_size(request, call_next):
+    declared = request.headers.get('content-length', '')
+    if declared.isdigit() and int(declared) > MAX_REQUEST_BYTES:
+        return JSONResponse(status_code=413, content={'detail': 'This request is too large.'})
+    return await call_next(request)
+
+
+SECURITY_HEADERS = {
+    'X-Content-Type-Options': 'nosniff',       # the browser must not guess another content type
+    'X-Frame-Options': 'DENY',                 # no other site may frame an API response
+    'Referrer-Policy': 'no-referrer',
+    'Cross-Origin-Resource-Policy': 'same-site',
+}
+
+
+# Defined after the size check so it is the outer layer and the 413 answer carries these headers too.
+@app.middleware('http')
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    # Responses carry tokens, resumes and signed scans, so nothing should be kept by a browser or a shared cache.
+    response.headers.setdefault('Cache-Control', 'no-store')
+    return response
 
 
 @app.exception_handler(mysql.connector.Error)
@@ -121,14 +171,17 @@ def health():
         for table in ('audit_events', 'companies', 'partner_accounts', 'posting_sessions', 'job_postings',
                       'student_batches', 'student_accounts', 'student_sessions',
                       'coordinator_accounts', 'coordinator_batches', 'coordinator_sessions',
-                      'login_attempts', 'partner_profiles', 'student_resumes', 'internship_applications', 'official_placements', 'student_attendance', 'attendance_holidays', 'attendance_absences', 'attendance_attempts', 'classwork_tasks', 'narrative_reports', 'notification_receipts', 'vault_letters'):
+                      'login_attempts', 'partner_profiles', 'student_resumes', 'internship_applications', 'official_placements', 'student_attendance', 'attendance_holidays', 'attendance_absences', 'attendance_attempts', 'classwork_tasks', 'narrative_reports', 'resume_drafts', 'resume_bullets', 'resume_bullet_seals', 'notification_receipts', 'vault_letters', 'student_alumni', 'vault_verifications', 'placement_completions', 'company_agreements', 'managed_companies', 'vault_change_requests'):
             cursor.execute(f'SELECT * FROM {table} LIMIT 0')
             cursor.fetchall()
     return {'status': 'ok', 'database': 'mysql'}
 
 
-def authenticate(body: Login, role: str | None = None):
+def authenticate(body: Login, role: str | None = None, request: Request | None = None):
     rejection = None
+    address = client_address(request) if request else None
+    if address and login_failures.blocked(address):
+        raise HTTPException(429, {'message': 'Too many failed attempts from this address.', 'retry_after': 600}, headers={'Retry-After': '600'})
     with database() as connection:
         cursor = connection.cursor(dictionary=True)
         email = body.email.strip().lower()
@@ -156,6 +209,8 @@ def authenticate(body: Login, role: str | None = None):
                 if verify_password(body.password, encoded) and candidate:
                     matches.append((candidate_role, candidate))
             if not matches:
+                if address:
+                    login_failures.record(address)
                 failures = 1 if attempt['blocked_until'] else attempt['failures'] + 1
                 blocked_until = now + timedelta(minutes=5) if failures >= 5 else None
                 cursor.execute('UPDATE login_attempts SET failures=%s,blocked_until=%s,updated_at=UTC_TIMESTAMP() WHERE attempt_key=%s', (failures, blocked_until, attempt_key))
@@ -164,6 +219,10 @@ def authenticate(body: Login, role: str | None = None):
             else:
                 cursor.execute('DELETE FROM login_attempts WHERE attempt_key=%s', (attempt_key,))
                 role, account = matches[0]
+                if len(matches) == 1 and role == 'coordinator' and account['status'] == 'pending':
+                    # Saved while sign-ups still needed approval: let them in at their next sign-in.
+                    cursor.execute("UPDATE coordinator_accounts SET status='active' WHERE id=%s AND status='pending'", (account['id'],))
+                    account['status'] = 'active'
                 if len(matches) > 1:
                     rejection = HTTPException(409, 'These credentials match multiple account types. Please contact your coordinator to use a separate email for each account.')
                 elif account['status'] != 'active':
@@ -186,23 +245,23 @@ def authenticate(body: Login, role: str | None = None):
 
 
 @app.post('/api/auth/login')
-def unified_login(body: Login):
-    return authenticate(body)
+def unified_login(body: Login, request: Request = None):
+    return authenticate(body, None, request)
 
 
 @app.post('/api/auth/partner/login')
-def login(body: Login):
-    return authenticate(body, 'partnercompany')
+def login(body: Login, request: Request = None):
+    return authenticate(body, 'partnercompany', request)
 
 
 @app.post('/api/auth/student/login')
-def student_login(body: Login):
-    return authenticate(body, 'student')
+def student_login(body: Login, request: Request = None):
+    return authenticate(body, 'student', request)
 
 
 @app.post('/api/auth/coordinator/login')
-def coordinator_login(body: Login):
-    return authenticate(body, 'coordinator')
+def coordinator_login(body: Login, request: Request = None):
+    return authenticate(body, 'coordinator', request)
 
 
 @app.get('/api/partner/me')
@@ -218,11 +277,26 @@ def logout(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
 
 
 @app.get('/api/postings')
-def open_postings(class_code: str):
+def open_postings(class_code: str, request: Request = None):
+    if request and not postings_limiter.allow(client_address(request)):
+        raise HTTPException(429, 'Too many requests. Wait a few minutes and try again.', headers={'Retry-After': '600'})
     with database() as connection:
         cursor = connection.cursor(dictionary=True)
         cursor.execute("SELECT p.*,c.name AS company FROM job_postings p JOIN companies c ON c.id=p.company_id WHERE c.class_code=%s AND p.status='open' ORDER BY p.posted_at DESC,p.id", (class_code,))
         return {'postings': [posting_json(row) for row in cursor.fetchall()]}
+
+
+@app.get('/api/student/postings')
+def student_postings(account=Depends(student)):
+    """Interns see their class's open postings; alumni see their coordinator's open full-time and part-time jobs."""
+    alumni = is_alumni(account)
+    with database() as connection:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute((ALUMNI_POSTING if alumni else INTERN_POSTING) + " AND p.status='open' ORDER BY p.posted_at DESC,p.id", (account['class_code'],))
+        postings = [posting_json(row) for row in cursor.fetchall()]
+    if alumni:
+        postings = [posting for posting in postings if not is_internship(posting.get('type', ''))]
+    return {'postings': postings}
 
 
 @app.get('/api/partner/postings')
@@ -233,20 +307,58 @@ def own_postings(account=Depends(partner)):
         return {'postings': [posting_json(row) for row in cursor.fetchall()]}
 
 
+def insert_posting(cursor, company_id, body):
+    posting_id = 'post-' + uuid4().hex
+    cursor.execute('INSERT INTO job_postings (id,company_id,payload,latitude,longitude,status,posted_at) VALUES (%s,%s,%s,%s,%s,%s,%s)', (posting_id, company_id, body.model_dump_json(), body.coordinates.lat if body.coordinates else None, body.coordinates.lng if body.coordinates else None, body.status, today()))
+    return posting_id
+
+
+def change_posting(cursor, company_id, posting_id, body):
+    cursor.execute('SELECT id FROM job_postings WHERE id=%s AND company_id=%s FOR UPDATE', (posting_id, company_id))
+    if not cursor.fetchone():
+        raise HTTPException(404, 'Posting not found.')
+    cursor.execute('UPDATE job_postings SET payload=%s,latitude=%s,longitude=%s,status=%s WHERE id=%s AND company_id=%s', (body.model_dump_json(), body.coordinates.lat if body.coordinates else None, body.coordinates.lng if body.coordinates else None, body.status, posting_id, company_id))
+
+
 @app.post('/api/partner/postings', status_code=201)
 def create_posting(body: Posting, account=Depends(partner)):
-    posting_id = 'post-' + uuid4().hex
     with database() as connection:
-        connection.cursor().execute('INSERT INTO job_postings (id,company_id,payload,latitude,longitude,status,posted_at) VALUES (%s,%s,%s,%s,%s,%s,%s)', (posting_id, account['company_id'], body.model_dump_json(), body.coordinates.lat if body.coordinates else None, body.coordinates.lng if body.coordinates else None, body.status, date.today()))
+        posting_id = insert_posting(connection.cursor(), account['company_id'], body)
     return {'id': posting_id}
 
 
 @app.put('/api/partner/postings/{posting_id}')
 def update_posting(posting_id: str, body: Posting, account=Depends(partner)):
     with database() as connection:
-        cursor = connection.cursor()
-        cursor.execute('SELECT id FROM job_postings WHERE id=%s AND company_id=%s FOR UPDATE', (posting_id, account['company_id']))
-        if not cursor.fetchone():
-            raise HTTPException(404, 'Posting not found.')
-        cursor.execute('UPDATE job_postings SET payload=%s,latitude=%s,longitude=%s,status=%s WHERE id=%s AND company_id=%s', (body.model_dump_json(), body.coordinates.lat if body.coordinates else None, body.coordinates.lng if body.coordinates else None, body.status, posting_id, account['company_id']))
+        change_posting(connection.cursor(), account['company_id'], posting_id, body)
+    return {'id': posting_id}
+
+
+# The coordinator posts for companies that have no account (managed_partners.py decides which those are).
+@app.get('/api/coordinator/companies/{company_id}/postings')
+def managed_postings(company_id: int, account=Depends(coordinator)):
+    with database() as connection:
+        cursor = connection.cursor(dictionary=True)
+        managed_company(cursor, company_id, account)
+        cursor.execute('SELECT p.*,c.name AS company FROM job_postings p JOIN companies c ON c.id=p.company_id WHERE p.company_id=%s ORDER BY p.posted_at DESC,p.id', (company_id,))
+        return {'postings': [posting_json(row) for row in cursor.fetchall()]}
+
+
+@app.post('/api/coordinator/companies/{company_id}/postings', status_code=201)
+def create_managed_posting(company_id: int, body: Posting, account=Depends(coordinator)):
+    with database() as connection:
+        cursor = connection.cursor(dictionary=True)
+        company = managed_company(cursor, company_id, account)
+        posting_id = insert_posting(cursor, company_id, body)
+        record(cursor, company['class_code'], account, company_id, f'Posted {body.title} for {company["name"]}')
+    return {'id': posting_id}
+
+
+@app.put('/api/coordinator/companies/{company_id}/postings/{posting_id}')
+def update_managed_posting(company_id: int, posting_id: str, body: Posting, account=Depends(coordinator)):
+    with database() as connection:
+        cursor = connection.cursor(dictionary=True)
+        company = managed_company(cursor, company_id, account)
+        change_posting(cursor, company_id, posting_id, body)
+        record(cursor, company['class_code'], account, company_id, f'Saved the {body.status} posting {body.title} for {company["name"]}')
     return {'id': posting_id}

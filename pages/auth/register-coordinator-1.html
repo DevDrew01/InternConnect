@@ -3,12 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>InternConnect - Sign Up (1 of 3)</title>
+    <title>InternConnect - Sign Up</title>
+    <link rel="icon" type="image/svg+xml" href="../../assets/img/favicon.svg">
     <script src="../../assets/js/theme.js?v=20261030-partner-theme"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../../assets/css/styles.css?v=20261030-structured-work">
+    <link rel="stylesheet" href="../../assets/css/styles.css?v=20261126-profile">
 </head>
 
 <body data-role="coordinator" class="bg-slate-100 text-slate-800">
@@ -22,6 +23,7 @@
             <div class="glow-a absolute -top-20 -right-20 w-72 h-72 rounded-full blur-3xl"></div>
             <div class="glow-b absolute bottom-0 left-0 w-64 h-64 rounded-full blur-3xl"></div>
             <div class="flex items-center gap-2.5 relative">
+                <button type="button" data-signup-back aria-label="Back" title="Back" class="w-11 h-11 -ml-3 flex-shrink-0 flex items-center justify-center rounded-full hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
                 <div class="w-9 h-9 rounded-lg flex items-center justify-center">
                     <i class="fa-solid fa-link text-sm"></i>
                 </div>
@@ -31,44 +33,38 @@
                 <p class="text-2xl font-semibold leading-snug">Bridging Academic Experience and Industry Demands</p>
                 <p class="text-[12.5px] text-slate-400 mt-3">Built for educational institutions — students, OJT coordinators, and industry partners.</p>
             </div>
-            <div class="text-[11px] text-slate-500 relative">© 2026 InternConnect — AI-Powered Internship Monitoring Portal</div>
+            <div class="text-[11px] text-slate-500 relative">© 2026 InternConnect — AI-Assisted Internship Monitoring Portal</div>
         </div>
 
         <!-- Form -->
         <div class="flex-1 flex items-center justify-center p-6 lg:p-10 bg-white">
             <div class="w-full max-w-sm">
                 <div class="flex items-center gap-2 mb-6 lg:hidden">
+                    <button type="button" data-signup-back aria-label="Back" title="Back" class="w-11 h-11 -ml-3 flex-shrink-0 flex items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
                     <div class="text-sky-600"><i class="fa-solid fa-link text-xs"></i></div>
                     <span class="font-bold text-slate-900">InternConnect</span>
                 </div>
+                <div class="signup-progress" data-signup-progress></div>
                 <h2 class="text-xl font-bold text-slate-900">Sign up</h2>
                 <p class="text-[12.5px] text-slate-500 mt-1 mb-5">Sign up as an <span class="font-semibold text-slate-700">OJT Coordinator.</span></p>
                 <div class="space-y-3.5">
                     <div>
-                        <label class="text-[12px] font-medium text-slate-600 block mb-1">Add a Profile Picture</label>
-                        <label for="avatarInput" class="mx-auto mt-2 w-24 h-24 rounded-full border-2 border-dashed border-slate-300 bg-slate-100 hover:bg-slate-200/70 flex items-center justify-center overflow-hidden cursor-pointer transition">
-                            <img id="avatarPreview" class="hidden w-full h-full object-cover" alt="Profile preview">
-                            <i id="avatarIcon" class="fa-solid fa-camera text-slate-400"></i>
-                        </label>
-                        <input id="avatarInput" type="file" accept="image/*" class="hidden">
+                        <label for="regFirstName" class="text-[12px] font-medium text-slate-600 block mb-1">First Name <span class="text-red-500">*</span></label>
+                        <input id="regFirstName" type="text" placeholder="ex. Juan" autocomplete="given-name" class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
                     </div>
                     <div>
-                        <label class="text-[12px] font-medium text-slate-600 block mb-1">First Name <span class="text-red-500">*</span></label>
-                        <input id="regFirstName" type="text" placeholder="ex. Juan Linaw" class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
-                    </div>
-                    <div>
-                        <label class="text-[12px] font-medium text-slate-600 block mb-1">Last Name <span class="text-red-500">*</span></label>
-                        <input id="regLastName" type="text" placeholder="ex. Dela Cruz" class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
+                        <label for="regLastName" class="text-[12px] font-medium text-slate-600 block mb-1">Last Name <span class="text-red-500">*</span></label>
+                        <input id="regLastName" type="text" placeholder="ex. Dela Cruz" autocomplete="family-name" class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
                     </div>
                     <div>
                         <label for="regSchoolName" class="text-[12px] font-medium text-slate-600 block mb-1">School Name <span class="text-red-500">*</span></label>
-                        <select id="regSchoolName" required class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
-                            <option value="" disabled selected>Select your school</option>
+                        <select id="regSchoolName" class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white text-slate-500">
+                            <option value="">Select your school</option>
                             <option value="PHINMA SJCDC">PHINMA - St. Jude College Dasmariñas Cavite</option>
                         </select>
                     </div>
                     <div>
-                        <label class="text-[12px] font-medium text-slate-600 block mb-1">School Program <span class="text-red-500">*</span></label>
+                        <label for="regProgram" class="text-[12px] font-medium text-slate-600 block mb-1">School Program <span class="text-red-500">*</span></label>
                         <select id="regProgram" class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400 bg-white text-slate-500">
                             <option value="">Select</option>
                             <option>BS Business Administration</option>
@@ -76,10 +72,9 @@
                             <option>BS Hospitality Management</option>
                         </select>
                     </div>
-                    <p id="regStep1Error" class="hidden text-[11.5px] text-red-600"><i class="fa-solid fa-circle-exclamation mr-1"></i>Please fill in all required fields.</p>
-                    <div class="flex items-center justify-center gap-4 pt-2">
-                        <button id="regBack1" type="button" aria-label="Back" class="w-8 h-8 rounded-full bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center transition"><i class="fa-solid fa-arrow-left text-xs"></i></button>
-                        <button id="regNext1" type="button" aria-label="Next" class="w-8 h-8 rounded-full bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center transition"><i class="fa-solid fa-arrow-right text-xs"></i></button>
+                    <p id="regStepError" class="hidden text-[11.5px] text-red-600" role="alert"><i class="fa-solid fa-circle-exclamation mr-1"></i>Please fill in all required fields.</p>
+                    <div class="space-y-1 pt-1">
+                        <button id="regContinue" type="button" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-[13.5px] font-semibold py-2.5 rounded-md transition">Continue</button>
                     </div>
                 </div>
             </div>
@@ -92,22 +87,23 @@
 
 <script src="../../assets/js/core/dialogs.js"></script>
 <script src="../../assets/js/core/discard-guard.js"></script>
-<script src="../../assets/js/core/navigation.js"></script>
-<script src="../../assets/js/core/ui.js"></script>
+<script src="../../assets/js/core/navigation.js?v=20261129-noadmin"></script>
+<script src="../../assets/js/core/ui.js?v=20261202-toast"></script>
 <script src="../../assets/js/core/text.js"></script>
 <script src="../../assets/js/core/accounts.js"></script>
-<script src="../../assets/js/core/tasks.js"></script>
-<script src="../../assets/js/core/vault.js"></script>
-<script src="../../assets/js/core/holidays.js"></script>
+<script src="../../assets/js/core/tasks.js?v=20261130-bullets"></script>
+<script src="../../assets/js/core/vault.js?v=20261201-managed"></script>
+<script src="../../assets/js/core/holidays.js?v=20261126-profile"></script>
 <script src="../../assets/js/core/attendance.js"></script>
 <script src="../../assets/js/core/audit.js"></script>
-<script src="../../assets/js/core/placements.js"></script>
+<script src="../../assets/js/core/placements.js?v=20261201-managed"></script>
 <script src="../../assets/js/core/retention.js"></script>
 <script src="../../assets/js/core/calendar.js?v=20261030-fast-picker"></script>
-<script src="../../assets/js/core/shell.js"></script>
+<script src="../../assets/js/core/shell.js?v=20261126-profile"></script>
 <script src="../../assets/js/script.js"></script><script src="../../assets/js/core/date.js"></script>
-<script src="../../assets/js/core/jobs.js"></script>
-<script src="../../assets/js/auth/common.js"></script>
-<script src="../../assets/js/auth/registration-step1.js"></script>
+<script src="../../assets/js/core/jobs.js?v=20261201-managed"></script>
+<script src="../../assets/js/auth/common.js?v=20261129-noadmin"></script>
+<script src="../../assets/js/auth/signup-progress.js?v=20261128-back"></script>
+<script src="../../assets/js/auth/registration-details.js?v=20261128-back"></script>
 </body>
 </html>

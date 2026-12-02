@@ -17,6 +17,12 @@ def main():
     batch.add_argument('--theme', choices=['sky', 'emerald', 'rose'], default='sky')
     approve = commands.add_parser('approve-student')
     approve.add_argument('--email', required=True)
+    approve_coordinator = commands.add_parser('approve-coordinator', help='let a newly registered coordinator sign in')
+    approve_coordinator.add_argument('--email', required=True)
+    reject_coordinator = commands.add_parser('reject-coordinator', help='remove a coordinator sign-up that was never approved')
+    reject_coordinator.add_argument('--email', required=True)
+    commands.add_parser('verify-resume', help='check every approved resume bullet against its hash')
+    commands.add_parser('seal-resume-bullets', help='one time: seal bullets approved before sealing existed')
     assign = commands.add_parser('assign-batch')
     assign.add_argument('--email', required=True)
     assign.add_argument('--code', required=True)
@@ -65,6 +71,43 @@ def main():
             connection.cursor().execute('INSERT INTO student_batches (code,program,school,theme) VALUES (%s,%s,%s,%s) ON DUPLICATE KEY UPDATE code=VALUES(code)',
                                         (args.code.strip(), args.program.strip(), args.school.strip(), args.theme))
         print('Batch is registered. Existing batch settings are preserved.')
+        return
+    if args.command == 'verify-resume':
+        from resume_seals import all_students, check
+        with database() as connection:
+            cursor = connection.cursor(dictionary=True)
+            results = check(cursor, all_students(cursor))
+        problems = [item for item in results if item['state'] != 'intact']
+        for item in problems:
+            print(f"PROBLEM bullet #{item['bulletId']} (student id {item['studentId']}, task {item['taskId']}): {item['state']}")
+        print(f'Checked {len(results)} approved resume bullet(s): {len(results) - len(problems)} intact, {len(problems)} with a problem.')
+        if problems:
+            raise SystemExit(1)
+        return
+    if args.command == 'seal-resume-bullets':
+        from resume_seals import seal_unsealed
+        with database() as connection:
+            sealed = seal_unsealed(connection.cursor(dictionary=True))
+        print(f'Sealed {len(sealed)} bullet(s) approved before sealing existed.')
+        return
+    if args.command == 'approve-coordinator':
+        with database() as connection:
+            cursor = connection.cursor()
+            cursor.execute('SELECT status,name,school FROM coordinator_accounts WHERE email=%s FOR UPDATE', (args.email.strip().lower(),))
+            found = cursor.fetchone()
+            if not found or found[0] not in ('pending', 'active'):
+                raise SystemExit('No pending or active coordinator found for this email.')
+            cursor.execute("UPDATE coordinator_accounts SET status='active' WHERE email=%s AND status='pending'", (args.email.strip().lower(),))
+        print(f'Coordinator approved: {found[1]} ({found[2]}). They can now sign in.')
+        return
+    if args.command == 'reject-coordinator':
+        from coordinator_auth import reject_pending
+        try:
+            with database() as connection:
+                name, codes = reject_pending(connection.cursor(dictionary=True), args.email)
+        except ValueError as error:
+            raise SystemExit(str(error)) from None
+        print(f"Coordinator sign-up rejected: {name}. Freed email and class code(s): {', '.join(codes) or 'none'}.")
         return
     if args.command == 'approve-student':
         with database() as connection:

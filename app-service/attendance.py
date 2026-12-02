@@ -13,15 +13,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, model_validator
 from db import database
 from student_auth import student
+from alumni import intern
 from partner_auth import partner
 from coordinator_auth import coordinator
 from student_resume import Photo
+from placement_stages import REQUIRED_HOURS, credited
 from audit import record_attendance
 
 router=APIRouter()
 log=logging.getLogger(__name__)
 MANILA=timezone(timedelta(hours=8))
-REQUIRED_HOURS=486
 MAX_ABSENCE_LOOKBACK_DAYS=400
 # Thesis Chapter 3 requires the reported GPS horizontal accuracy to be within "system-defined precision limits" but
 # gives no value. 100 m is a development default (browsers report worse than that when they fall back to cell or
@@ -190,13 +191,13 @@ def log_refused(student_id,body,refusal):
 
 
 @router.post('/api/student/attendance/challenge')
-def challenge(account=Depends(student)):
+def challenge(account=Depends(intern)):
     """Called when the camera opens. The page prints the returned code onto the photo and sends the token with it."""
     return issue_challenge(account['id'])
 
 
 @router.post('/api/student/attendance/clock')
-def clock(body:Clock,account=Depends(student)):
+def clock(body:Clock,account=Depends(intern)):
     try:
         return perform_clock(body,account)
     except Refusal as refusal:
@@ -207,10 +208,13 @@ def clock(body:Clock,account=Depends(student)):
 def perform_clock(body,account):
     with database() as connection:
         cursor=connection.cursor(dictionary=True)
-        cursor.execute('SELECT student_id,schedule,confirmed_at FROM official_placements WHERE student_id=%s FOR UPDATE',(account['id'],))
+        cursor.execute('SELECT student_id,schedule,confirmed_at,EXISTS(SELECT 1 FROM placement_completions c WHERE c.student_id=p.student_id) AS completed '
+                       'FROM official_placements p WHERE student_id=%s FOR UPDATE',(account['id'],))
         placement=cursor.fetchone()
         if not placement:
             raise Refusal(403,'Attendance opens after coordinator-confirmed deployment.','no deployment')
+        if placement.get('completed'):
+            raise Refusal(409,'Your internship is marked completed, so attendance is closed.','internship completed')
         cursor.execute('SELECT UTC_TIMESTAMP(6) AS now')
         utc=cursor.fetchone()['now']
         local=utc.replace(tzinfo=timezone.utc).astimezone(MANILA)
@@ -356,8 +360,7 @@ def records(where,args,scope):
         for row in cursor.fetchall():
             item=unpack(row['payload'])
             item.update(email=row['email'],name=row['name'],review=row['review'],note=unpack(row['note']) if row['note'] else None)
-            if row['review']=='rejected' or (item['status'] in ('Flagged','Outside schedule') and row['review']!='accepted'):
-                item['hours']=0
+            item['hours']=credited(item,row['review'])
             if not row['clock_out']:
                 item['status']='Clocked in'
             result.append(item)

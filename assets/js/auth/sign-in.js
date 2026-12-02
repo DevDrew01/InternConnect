@@ -96,12 +96,28 @@ window.addEventListener('pageshow', event => {
 // Links To Other Screens
 on('goToRegisterLink', 'click', () => {
     sessionStorage.removeItem('ic_reg');
-    const choices = document.getElementById('registrationChoices');
-    if(choices){
-        const hidden = choices.classList.toggle('hidden');
-        document.getElementById('goToRegisterLink').setAttribute('aria-expanded', String(!hidden));
-    }
+    location.hash = 'create';
 });
+// The account chooser replaces the sign-in form on the right. It follows the address, so the browser's Back button works.
+const SIGNUP_VIEWS = {'#create': {panel: 'signupChoice', page: 1, pages: 4}, '#create-organization': {panel: 'signupOrganization', page: 2, pages: 5}};
+function showAuthView(moveFocus){
+    const content = document.getElementById('loginContent');
+    if(!content || !document.getElementById('signupChoice')) return;
+    const view = SIGNUP_VIEWS[location.hash];
+    content.classList.toggle('hidden', !!view);
+    Object.values(SIGNUP_VIEWS).forEach(item => document.getElementById(item.panel).classList.toggle('hidden', item !== view));
+    // Side-panel back arrow: only on the chooser screens, one step back at a time.
+    document.querySelectorAll('[data-auth-back]').forEach(arrow => {
+        arrow.classList.toggle('hidden', !view);
+        arrow.setAttribute('href', location.hash === '#create-organization' ? '#create' : '#');
+    });
+    if(!view) return;
+    const panel = document.getElementById(view.panel);
+    renderSignupProgress(panel.querySelector('[data-signup-progress]'), view.page, view.pages);
+    if(moveFocus) panel.querySelector('h2').focus();
+}
+window.addEventListener('hashchange', () => showAuthView(true));
+showAuthView(false);
 on('forgotPasswordLink', 'click', () => goTo('forgotpw'));
 on('goToLoginLink', 'click', () => goTo('login'));
 on('backToLoginFromForgot', 'click', () => goTo('login'));

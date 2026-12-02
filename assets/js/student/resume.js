@@ -315,7 +315,7 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
     $r('exportResumePdfBtn')?.addEventListener('click', () => {
       if(!datesValid()) return;
       const data = collect(), f = data.fields;
-      const verified = allTaskIds().flatMap(id => taskSubmissions(id).filter(s => s.name === me.name && s.status === 'Verified' && s.bullet).map(s => s.bullet));
+      const verified = allTaskIds().flatMap(id => taskSubmissions(id).filter(s => s.name === me.name).flatMap(resumeLines));
       exportStudentResumePdf('Resume_' + fileSlug(me.name || 'Student') + '.pdf', f['ed-name'] || me.name || 'Resume', [f['ed-email'], f['ed-phone']].filter(Boolean).join(' | '), [
         ['Summary', f['ed-objective']], ['Work or Related Experience', workEditor?workEditor.text(datedEntry):datedEntry(f['ed-workexp'],f,'work')],
         ['Projects', data.thesisOn ? datedEntry([f['ed-thesisTitle'], f['ed-thesisRole']].filter(Boolean).join(' - '),f,'project') : ''],

@@ -3,11 +3,21 @@ window.syncCoordinatorState = async function(){
     const result = await window.ICCoordinatorApi.state();
     const partnerResult = await window.ICCoordinatorApi.partners();
     const applicationResult = await window.ICCoordinatorApi.applications();
-    cacheDatabasePlacements((await window.ICCoordinatorApi.placements()).placements);
+    const placementResult = await window.ICCoordinatorApi.placements();
+    cacheDatabasePlacements(placementResult.placements, placementResult.pipeline);
     cacheDatabaseAttendance((await window.ICCoordinatorApi.attendance()).attendance);
     cacheDatabaseTasks((await window.ICCoordinatorApi.tasks()).tasks);
     cacheDatabaseReports((await window.ICCoordinatorApi.reports()).reports);
     cacheDatabaseApplications(applicationResult.applications);
+    // MOA dates matter to the directory only, so a failure here must not sign the coordinator out.
+    if(typeof cacheDatabaseAgreements === 'function'){
+        try { cacheDatabaseAgreements((await window.ICCoordinatorApi.agreements()).companies); }
+        catch(error){ if(error.status === 401 || error.status === 403) throw error; showToast('MOA dates could not be loaded.', 'warn'); }
+    }
+    if(typeof cacheDatabaseCompanies === 'function'){
+        try { cacheDatabaseCompanies((await window.ICCoordinatorApi.companies()).companies); }
+        catch(error){ if(error.status === 401 || error.status === 403) throw error; showToast('Partners without an account could not be loaded.', 'warn'); }
+    }
     const oldSession = getJSON('ic_session', {}) || {};
     const classes = getJSON('ic_classes', {});
     Object.keys(classes).forEach(code => {

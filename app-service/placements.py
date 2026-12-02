@@ -8,6 +8,8 @@ from student_auth import student
 from coordinator_auth import coordinator, owned_batch
 from partner_auth import partner
 from student_resume import Resume, Photo
+from placement_stages import deployed_progress, pipeline
+from localtime import local_date
 
 router = APIRouter()
 # Thesis Chapter 3 sets the default geofence radius to 150 m (adjustable per site). The pages use the same value.
@@ -77,6 +79,12 @@ def confirm(application_id:int,body:Confirm,account=Depends(coordinator)):
         cursor.execute('SELECT student_id FROM official_placements WHERE student_id=%s FOR UPDATE',(application['student_id'],))
         if cursor.fetchone():
             raise HTTPException(409,'This student already has an official placement.')
+        cursor.execute("SELECT d.kind FROM vault_letters d LEFT JOIN vault_verifications v ON v.letter_id=d.id AND v.version=d.version "
+                       "WHERE d.student_id=%s AND d.company_id=%s AND d.owner_role='partner' AND d.kind IN ('endorsement','acceptance') AND v.letter_id IS NULL",
+                       (application['student_id'],application.get('company_id')))
+        unverified=sorted(row['kind'] for row in cursor.fetchall())
+        if unverified:
+            raise HTTPException(409,"Verify the partner's "+' and '.join(unverified)+' letter in the vault first.')
         schedule=body.schedule.model_dump()
         if schedule['mode']!='Remote' and not schedule['site']:
             if application.get('latitude') is None or application.get('longitude') is None:
@@ -90,20 +98,34 @@ def confirm(application_id:int,body:Confirm,account=Depends(coordinator)):
 QUERY='SELECT p.*,s.name,s.email,s.student_number,s.class_code,a.company_id,a.title,c.name AS company FROM official_placements p JOIN student_accounts s ON s.id=p.student_id JOIN internship_applications a ON a.id=p.application_id JOIN companies c ON c.id=a.company_id '
 
 
-def read_placements(where,args):
+def placement_view(row,state):
+    deployed=local_date(row['confirmed_at']).isoformat()
+    history=[{'status':'Deployed','date':deployed,'note':'Confirmed by coordinator'}]
+    if state['completedAt']:
+        history.append({'status':'Completed','date':state['completedAt'],'note':'Confirmed by coordinator'})
+    return dict(name=row['name'],email=row['email'],studentNo=row['student_number'],classCode=row['class_code'],
+        applicationId=row['application_id'],company=row['company'],position=row['title'],status=state['status'],hours=state['hours'],
+        missing=state['missing'],documents=state['documents'],completedAt=state['completedAt'],
+        schedule=json.loads(row['schedule']) if isinstance(row['schedule'],str) else row['schedule'],
+        deployedAt=deployed,databasePlacement=True,real=True,history=history)
+
+
+def read_placements(where,args,open_scope=None):
+    """Official placements in scope; with `open_scope`, also where the interns still waiting for deployment stand."""
     with database() as connection:
         cursor=connection.cursor(dictionary=True)
         cursor.execute(QUERY+where,args)
-        return {'placements':[dict(name=row['name'],email=row['email'],studentNo=row['student_number'],classCode=row['class_code'],
-            applicationId=row['application_id'],company=row['company'],position=row['title'],status='Deployed',hours=0,
-            schedule=json.loads(row['schedule']) if isinstance(row['schedule'],str) else row['schedule'],
-            deployedAt=row['confirmed_at'].date().isoformat(),databasePlacement=True,real=True,
-            history=[{'status':'Deployed','date':row['confirmed_at'].date().isoformat(),'note':'Confirmed by coordinator'}]) for row in cursor.fetchall()]}
+        rows=cursor.fetchall()
+        progress=deployed_progress(cursor,rows)
+        result={'placements':[placement_view(row,progress[row['student_id']]) for row in rows]}
+        if open_scope:
+            result['pipeline']=pipeline(cursor,open_scope,args)
+    return result
 
 
 @router.get('/api/student/placements')
 def mine(account=Depends(student)):
-    return read_placements('WHERE p.student_id=%s',(account['id'],))
+    return read_placements('WHERE p.student_id=%s',(account['id'],),'WHERE a.student_id=%s')
 
 
 @router.get('/api/student/placement/documents')
@@ -143,7 +165,8 @@ def student_document(kind:str,account=Depends(student)):
 
 @router.get('/api/coordinator/placements')
 def batches(account=Depends(coordinator)):
-    return read_placements('JOIN coordinator_batches o ON o.class_code=s.class_code WHERE o.coordinator_id=%s',(account['id'],))
+    scope='JOIN coordinator_batches o ON o.class_code=s.class_code WHERE o.coordinator_id=%s'
+    return read_placements(scope,(account['id'],),scope)
 
 
 @router.get('/api/partner/placements')

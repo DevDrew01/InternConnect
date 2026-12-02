@@ -43,7 +43,7 @@ function openSiteModal(company){
             logAudit('Set the office location of ' + m._company + ' to ' + c.lat + ', ' + c.lng + ' (geofence ' + radius + ' m)');
             closeModal(m);
             renderSiteLines();
-            showToast('Location saved. New clock-ins at ' + esc(m._company) + ' are checked against ' + radius + ' m.', 'success');
+            showToast('Location saved. New clock-ins at ' + m._company + ' are checked against ' + radius + ' m.', 'success');
         });
     }
     const site = companySite(company);

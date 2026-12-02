@@ -24,7 +24,8 @@ function initStudentRecords(){
         if(!sessionStorage.getItem('ic_student_token')) throw {status: 401};
         const result = await window.ICStudentApi.me();
         const applications = await window.ICStudentApi.applications();
-        cacheDatabasePlacements((await window.ICStudentApi.placements()).placements);
+        const placementResult = await window.ICStudentApi.placements();
+        cacheDatabasePlacements(placementResult.placements, placementResult.pipeline);
         cacheDatabaseAttendance((await window.ICStudentApi.attendance()).attendance);
         cacheDatabaseTasks((await window.ICStudentApi.tasks()).tasks);
         cacheDatabaseReports((await window.ICStudentApi.reports()).reports);

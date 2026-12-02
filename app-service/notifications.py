@@ -7,6 +7,9 @@ from student_auth import student
 from coordinator_auth import coordinator
 from partner_auth import partner
 from security import token_hash
+from agreements import alerts as agreement_alerts, OWNED_BATCH
+from managed_partners import IS_MANAGED
+from urllib.parse import quote
 
 router=APIRouter()
 
@@ -15,8 +18,20 @@ class Seen(BaseModel):
     ids: list[str] = Field(min_length=1,max_length=100)
 
 
+def request_notice(add,row,mine,section,href):
+    """A request to change a vault file: the other side is asked, the asker hears the answer."""
+    what='an agreement' if row['target']=='agreement' else 'a signed letter'
+    where=' ('+row['company']+')' if mine=='coordinator' else ''
+    if row['state']=='pending':
+        who=row['company'] if mine=='coordinator' else 'The coordinator'
+        add('vault-request:'+str(row['id']),'Vault change request',who+' asks to '+row['action']+' '+what+'. Open the vault to answer.',section,href,row['created_at'],row['class_code'])
+    else:
+        outcome='declined' if row['state']=='declined' else 'approved'
+        add('vault-request-result:'+str(row['id'])+':'+outcome,'Vault request answered','Your request to '+row['action']+' '+what+where+' was '+outcome+'.',section,href,row['decided_at'],row['class_code'])
+
+
 def feed(role,account):
-    items=[]
+    items,expiring=[],[]
     def add(identity,title,message,section,href,at,batch=""):
         items.append(dict(id=token_hash(identity),title=title,message=message,section=section,href=href,
                           classCode=batch,at=at.isoformat(),date=(at+timedelta(hours=8)).date().isoformat()))
@@ -26,6 +41,8 @@ def feed(role,account):
             cursor.execute("SELECT id,payload,created_at FROM classwork_tasks WHERE class_code=%s AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.status'))='open' ORDER BY created_at DESC LIMIT 100",(account['class_code'],))
             import json
             for row in cursor.fetchall():
+                if account.get('alumni_state')=='approved':   # alumni do not submit classwork
+                    break
                 task=json.loads(row['payload']) if isinstance(row['payload'],str) else row['payload']
                 add('task:'+row['id'],'New task',task['title']+(' - Due '+task['dueDate'] if task.get('dueDate') else ''),'classwork','task-detail.html?task='+row['id'],row['created_at'])
             cursor.execute("SELECT r.*,t.payload FROM narrative_reports r JOIN classwork_tasks t ON t.id=r.task_id WHERE r.student_id=%s ORDER BY r.submitted_at DESC LIMIT 100",(account['id'],))
@@ -50,20 +67,48 @@ def feed(role,account):
             cursor.execute("SELECT r.task_id,r.student_id,r.version,r.submitted_at,s.name,s.class_code FROM narrative_reports r JOIN student_accounts s ON s.id=r.student_id JOIN coordinator_batches o ON o.class_code=s.class_code WHERE o.coordinator_id=%s AND r.status='Pending Review' ORDER BY r.submitted_at DESC LIMIT 100",(account['id'],))
             for row in cursor.fetchall():
                 add('submission:'+row['task_id']+':'+str(row['student_id'])+':'+str(row['version']),'Task submitted',row['name']+' submitted a report for review.','classwork','task-detail.html?task='+row['task_id'],row['submitted_at'],row['class_code'])
-            cursor.execute("SELECT s.id,s.name,s.created_at,s.class_code FROM student_accounts s JOIN coordinator_batches o ON o.class_code=s.class_code WHERE o.coordinator_id=%s AND s.status='pending' ORDER BY s.created_at DESC LIMIT 100",(account['id'],))
+            cursor.execute("SELECT s.id,s.name,s.created_at,s.class_code,al.graduation_year FROM student_accounts s JOIN coordinator_batches o ON o.class_code=s.class_code LEFT JOIN student_alumni al ON al.student_id=s.id WHERE o.coordinator_id=%s AND s.status='pending' ORDER BY s.created_at DESC LIMIT 100",(account['id'],))
             for row in cursor.fetchall():
-                add('student-request:'+str(row['id']),'Student request',row['name']+' requested to join your batch.','requests','requests.html',row['created_at'],row['class_code'])
+                year=row.get('graduation_year')
+                add('student-request:'+str(row['id']),'Alumni request' if year else 'Student request',
+                    row['name']+(f' (graduated {year}) asked to join as alumni.' if year else ' requested to join your batch.'),'requests','requests.html',row['created_at'],row['class_code'])
             cursor.execute("SELECT a.id,c.name,p.created_at,c.class_code FROM partner_accounts a JOIN partner_profiles p ON p.account_id=a.id JOIN companies c ON c.id=a.company_id JOIN coordinator_batches o ON o.class_code=c.class_code WHERE o.coordinator_id=%s AND p.status='pending' ORDER BY p.created_at DESC LIMIT 100",(account['id'],))
             for row in cursor.fetchall():
                 add('partner-request:'+str(row['id']),'Partner request',row['name']+' requested a partner link.','requests','requests.html',row['created_at'],row['class_code'])
             cursor.execute("SELECT a.id,a.title,a.updated_at,s.name,s.class_code FROM internship_applications a JOIN student_accounts s ON s.id=a.student_id JOIN coordinator_batches o ON o.class_code=s.class_code LEFT JOIN official_placements p ON p.application_id=a.id WHERE o.coordinator_id=%s AND a.internship=1 AND a.status='Accepted' AND p.student_id IS NULL ORDER BY a.updated_at DESC LIMIT 100",(account['id'],))
             for row in cursor.fetchall():
                 add('accepted:'+str(row['id']),'Placement needs confirmation',row['name']+' was accepted for '+row['title']+'.','placements','placements.html',row['updated_at'],row['class_code'])
+            # A company without an account cannot answer its applicants, so the coordinator is told to.
+            cursor.execute('SELECT a.id,a.title,a.created_at,s.name,c.name AS company,c.class_code FROM internship_applications a JOIN student_accounts s ON s.id=a.student_id '
+                           'JOIN companies c ON c.id=a.company_id JOIN coordinator_batches o ON o.class_code=c.class_code '
+                           f"WHERE o.coordinator_id=%s AND a.status='Pending' AND {IS_MANAGED} ORDER BY a.created_at DESC LIMIT 100",(account['id'],))
+            for row in cursor.fetchall():
+                add('managed-applicant:'+str(row['id']),'Applicant needs your answer',row['name']+' applied for '+row['title']+' at '+row['company']+'.',
+                    'partners','directory.html?applicants='+quote(row['company']),row['created_at'],row['class_code'])
+            cursor.execute("SELECT r.id,r.target,r.action,r.state,r.created_at,r.decided_at,c.name AS company,c.class_code FROM vault_change_requests r JOIN companies c ON c.id=r.company_id "
+                           "JOIN coordinator_batches o ON o.class_code=c.class_code WHERE o.coordinator_id=%s AND ((r.state='pending' AND r.requested_by_role='partner') "
+                           "OR (r.requested_by_role='coordinator' AND r.requested_by_id=%s AND r.state IN ('approved','declined','used') AND r.decided_at>UTC_TIMESTAMP()-INTERVAL 30 DAY)) ORDER BY r.id DESC LIMIT 100",(account['id'],account['id']))
+            for row in cursor.fetchall():
+                request_notice(add,row,'coordinator','partners','directory.html')
+            expiring=agreement_alerts(cursor,OWNED_BATCH,(account['id'],))
+            for alert in expiring:
+                add(alert['identity'],alert['title'],alert['message'],'partners','directory.html',alert['at'],alert['classCode'])
         else:
             cursor.execute('SELECT a.id,a.posting_id,a.title,a.created_at,s.name FROM internship_applications a JOIN student_accounts s ON s.id=a.student_id WHERE a.company_id=%s ORDER BY a.created_at DESC LIMIT 100',(account['company_id'],))
             for row in cursor.fetchall():
                 add('applicant:'+str(row['id']),'New applicant',row['name']+' applied for '+row['title']+'.','postings','postings.html?job='+row['posting_id'],row['created_at'])
-        items=sorted(items,key=lambda item:(item['at'],item['id']),reverse=True)[:100]
+            cursor.execute("SELECT r.id,r.target,r.action,r.state,r.created_at,r.decided_at,c.name AS company,c.class_code FROM vault_change_requests r JOIN companies c ON c.id=r.company_id "
+                           "WHERE r.company_id=%s AND ((r.state='pending' AND r.requested_by_role='coordinator') OR (r.requested_by_role='partner' AND r.requested_by_id=%s "
+                           "AND r.state IN ('approved','declined','used') AND r.decided_at>UTC_TIMESTAMP()-INTERVAL 30 DAY)) ORDER BY r.id DESC LIMIT 100",(account['company_id'],account['id']))
+            for row in cursor.fetchall():
+                request_notice(add,row,'partner','vault','vault.html')
+            expiring=agreement_alerts(cursor,'WHERE c.id=%s',(account['company_id'],),for_partner=True)
+            for alert in expiring:
+                add(alert['identity'],alert['title'],alert['message'],'vault','vault.html',alert['at'],alert['classCode'])
+        # An expiry alert is dated weeks back, so busy feeds must not cut it off.
+        keep={token_hash(alert['identity']) for alert in expiring}
+        items=sorted(items,key=lambda item:(item['id'] in keep,item['at'],item['id']),reverse=True)[:100]
+        items=sorted(items,key=lambda item:(item['at'],item['id']),reverse=True)
         ids=[item['id'] for item in items]
         read=set()
         if ids:

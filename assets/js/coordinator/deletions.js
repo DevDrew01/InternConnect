@@ -62,7 +62,7 @@ if(!document.getElementById('wr-deletions')) return;
             saveDeletionRequest(name, {status: 'held', holdReason: reason, heldAt: todayISO()});
             logAudit('Put the deletion request of ' + name + ' on hold: ' + reason, 'Hold');
             holdFormFor = '';
-            showToast('Request of ' + esc(name) + ' is on hold. The alumni will see the reason.', 'warn');
+            showToast('Request of ' + name + ' is on hold. The alumni will see the reason.', 'warn');
         }
         if(act === 'resume'){ saveDeletionRequest(name, {status: 'pending', holdReason: '', heldAt: ''}); logAudit('Removed the hold on the deletion request of ' + name); }
         if(act === 'approve'){
@@ -70,7 +70,7 @@ if(!document.getElementById('wr-deletions')) return;
             if(!await askConfirm('Delete the profile, resume and job-matching data of ' + name + '?\n\nThe OJT record stays read-only until ' + retainUntil(alumniCompletedAt(p)) + '. This cannot be undone.')) return;
             saveDeletionRequest(name, {status: 'processed', processedAt: todayISO(), completedAt: alumniCompletedAt(p)});
             logAudit('Deleted the profile, resume and job-matching data of ' + name + ' (OJT record kept until ' + retainUntil(alumniCompletedAt(p)) + ')', 'Deleted');
-            showToast('Profile data of ' + esc(name) + ' deleted. OJT record kept until ' + retainUntil(alumniCompletedAt(p)) + '.', 'success');
+            showToast('Profile data of ' + name + ' deleted. OJT record kept until ' + retainUntil(alumniCompletedAt(p)) + '.', 'success');
         }
         renderDeletionRequests();
     });

@@ -20,11 +20,15 @@
     }finally{ clearTimeout(timer); }
   }
   root.ICAuthApi = {
-    login: (email, password) => request('/api/auth/login', {method:'POST', body:JSON.stringify({email, password})})
+    login: (email, password) => request('/api/auth/login', {method:'POST', body:JSON.stringify({email, password})}),
+    // Sign-up page 1: is this class code open? Returns only program, school, theme and coordinator name.
+    classCode: (code, role) => request('/api/auth/class-code/' + encodeURIComponent(code) + '?role=' + encodeURIComponent(role || 'student'))
   };
   root.ICPostingApi = {
     me: () => request('/api/partner/me'),
+    savePhoto: avatar => request('/api/partner/profile/photo', {method: 'PUT', body: JSON.stringify({avatar})}),
     attendance: () => request('/api/partner/attendance'),
+    agreements: () => request('/api/partner/agreements'),
     placements: () => request('/api/partner/placements'),
     applications: () => request('/api/partner/applications'),
     decideApplication: (id, status) => request('/api/partner/applications/' + encodeURIComponent(id), {method:'PUT', body:JSON.stringify({status})}),
@@ -36,6 +40,8 @@
     logout: async () => { try { await request('/api/auth/partner/session', {method: 'DELETE'}); } finally { sessionStorage.removeItem('ic_postings_token'); } }
   };
   root.ICStudentApi = {
+    registerAlumni: data => request('/api/auth/alumni/register', {method: 'POST', body: JSON.stringify(data), studentAuth: true}),
+    postings: async () => (await request('/api/student/postings', {studentAuth: true})).postings,
     placementDocuments: () => request('/api/student/placement/documents', {studentAuth:true}),
     placementDocument: kind => request('/api/student/placement/documents/'+encodeURIComponent(kind), {studentAuth:true}),
     reports: () => request('/api/student/reports', {studentAuth:true}),
@@ -56,17 +62,28 @@
     logout: async () => { try { await request('/api/auth/student/session', {method: 'DELETE', studentAuth: true}); } finally { sessionStorage.removeItem('ic_student_token'); } }
   };
   const coordinatorRequest = (path, options = {}) => request(path, {...options, coordinatorAuth: true});
-  const vaultRequest=(path,options={})=>{
+  const vaultRequest=(path,options={},kind='letters')=>{
     const role=JSON.parse(localStorage.getItem('ic_session') || '{}').role;
     const route=role==='partnercompany'?'partner':role;
     if(!['student','coordinator','partner'].includes(route))throw new Error('Sign in to open this vault.');
-    return request('/api/'+route+'/vault/letters'+path,{...options,studentAuth:route==='student',coordinatorAuth:route==='coordinator'});
+    return request('/api/'+route+'/vault/'+kind+path,{...options,studentAuth:route==='student',coordinatorAuth:route==='coordinator'});
   };
   root.ICVaultApi={
     list:(company,code)=>vaultRequest('?company='+encodeURIComponent(company)+'&class_code='+encodeURIComponent(code)),
     upload:data=>vaultRequest('',{method:'POST',body:JSON.stringify(data)}),
     read:id=>vaultRequest('/'+encodeURIComponent(id)),
-    remove:id=>vaultRequest('/'+encodeURIComponent(id),{method:'DELETE'})
+    remove:id=>vaultRequest('/'+encodeURIComponent(id),{method:'DELETE'}),
+    verify:(id,version)=>vaultRequest('/'+encodeURIComponent(id)+'/verify',{method:'POST',body:JSON.stringify({version})}),
+    // Partner agreements (MOA / MOU): one record per signed document, each with the date it is valid until.
+    agreements:(company,code)=>vaultRequest('?company='+encodeURIComponent(company)+'&class_code='+encodeURIComponent(code),{},'agreements'),
+    uploadAgreement:data=>vaultRequest('',{method:'POST',body:JSON.stringify(data)},'agreements'),
+    readAgreement:id=>vaultRequest('/'+encodeURIComponent(id),{},'agreements'),
+    removeAgreement:id=>vaultRequest('/'+encodeURIComponent(id),{method:'DELETE'},'agreements'),
+    verifyAgreement:id=>vaultRequest('/'+encodeURIComponent(id)+'/verify',{method:'POST'},'agreements'),
+    // Changing a file the other side controls: ask, then the other side approves or declines.
+    requests:(company,code)=>vaultRequest('?company='+encodeURIComponent(company)+'&class_code='+encodeURIComponent(code),{},'requests'),
+    askChange:data=>vaultRequest('',{method:'POST',body:JSON.stringify(data)},'requests'),
+    answerChange:(id,decision)=>vaultRequest('/'+encodeURIComponent(id)+'/decision',{method:'POST',body:JSON.stringify({decision})},'requests')
   };
   root.ICNotificationApi = {
     list: role => request('/api/'+role+'/notifications',{studentAuth:role==='student',coordinatorAuth:role==='coordinator'}),
@@ -77,7 +94,10 @@
     register: data => coordinatorRequest('/api/auth/coordinator/register', {method: 'POST', body: JSON.stringify(data)}),
     login: (email, password) => coordinatorRequest('/api/auth/coordinator/login', {method: 'POST', body: JSON.stringify({email, password})}),
     state: () => coordinatorRequest('/api/coordinator/state'),
+    savePhoto: avatar => coordinatorRequest('/api/coordinator/profile/photo', {method: 'PUT', body: JSON.stringify({avatar})}),
     reports: () => coordinatorRequest('/api/coordinator/reports'),
+    resumeBullets: id => coordinatorRequest('/api/coordinator/resume-bullets?task_id='+encodeURIComponent(id)),
+    decideBullet: (id,data) => coordinatorRequest('/api/coordinator/resume-bullets/'+encodeURIComponent(id), {method:'PUT',body:JSON.stringify(data)}),
     reviewReport: (id,data) => coordinatorRequest('/api/coordinator/tasks/'+encodeURIComponent(id)+'/report', {method:'PUT',body:JSON.stringify(data)}),
     tasks: () => coordinatorRequest('/api/coordinator/tasks'),
     saveTask: (data,id) => coordinatorRequest('/api/coordinator/tasks'+(id?'/'+encodeURIComponent(id):''), {method:id?'PUT':'POST',body:JSON.stringify(data)}),
@@ -88,6 +108,16 @@
     addHoliday: data => coordinatorRequest('/api/coordinator/holidays', {method:'POST',body:JSON.stringify(data)}),
     deleteHoliday: (code,date) => coordinatorRequest('/api/coordinator/holidays/'+encodeURIComponent(code)+'/'+encodeURIComponent(date), {method:'DELETE'}),
     placements: () => coordinatorRequest('/api/coordinator/placements'),
+    agreements: () => coordinatorRequest('/api/coordinator/agreements'),
+    // Partner companies without an account: the coordinator lists them, posts for them and records their answers.
+    companies: () => coordinatorRequest('/api/coordinator/companies'),
+    addCompany: data => coordinatorRequest('/api/coordinator/companies', {method:'POST',body:JSON.stringify(data)}),
+    updateCompany: (id, data) => coordinatorRequest('/api/coordinator/companies/'+encodeURIComponent(id), {method:'PUT',body:JSON.stringify(data)}),
+    removeCompany: id => coordinatorRequest('/api/coordinator/companies/'+encodeURIComponent(id), {method:'DELETE'}),
+    companyPostings: id => coordinatorRequest('/api/coordinator/companies/'+encodeURIComponent(id)+'/postings'),
+    saveCompanyPosting: (company, data, id) => coordinatorRequest('/api/coordinator/companies/'+encodeURIComponent(company)+'/postings'+(id?'/'+encodeURIComponent(id):''), {method:id?'PUT':'POST',body:JSON.stringify(data)}),
+    decideApplication: (id, status) => coordinatorRequest('/api/coordinator/applications/'+encodeURIComponent(id), {method:'PUT',body:JSON.stringify({status})}),
+    completePlacement: email => coordinatorRequest('/api/coordinator/placements/complete', {method:'POST',body:JSON.stringify({email})}),
     confirmDeployment: (id, data) => coordinatorRequest('/api/coordinator/applications/' + encodeURIComponent(id) + '/deployment', {method:'POST',body:JSON.stringify(data)}),
     applications: () => coordinatorRequest('/api/coordinator/applications'),
     partners: () => coordinatorRequest('/api/coordinator/partners'),

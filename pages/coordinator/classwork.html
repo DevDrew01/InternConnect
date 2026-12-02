@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="../../assets/css/styles.css?v=20261030-structured-work">
+    <link rel="stylesheet" href="../../assets/css/styles.css?v=20261126-profile">
     <script src="../../assets/js/theme.js?v=20261030-partner-theme"></script>
     <title>InternConnect - Classwork and Tasks</title>
+    <link rel="icon" type="image/svg+xml" href="../../assets/img/favicon.svg">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -219,11 +220,11 @@
     <div class="space-y-3">
       <p id="taskEditNote" class="hidden text-[11.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2"><i class="fa-solid fa-circle-info mr-1"></i>Students already turned in work for this task. They will see the updated details; their submissions and grades stay.</p>
       <div>
-        <label class="text-[12.5px] font-medium text-slate-600 block mb-1">Task Title</label>
+        <label for="taskTitleInput" class="text-[12.5px] font-medium text-slate-600 block mb-1">Task Title</label>
         <input id="taskTitleInput" type="text" placeholder="e.g. Week 1 Accomplishment Report" class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
       </div>
       <div>
-        <label class="text-[12.5px] font-medium text-slate-600 block mb-1">Instructions / Description</label>
+        <label for="taskDescInput" class="text-[12.5px] font-medium text-slate-600 block mb-1">Instructions / Description</label>
         <textarea id="taskDescInput" rows="3" placeholder="Describe what students need to submit..." class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400"></textarea>
       </div>
       
@@ -242,16 +243,16 @@
 
       <div class="grid grid-cols-2 gap-2.5">
         <div>
-          <label class="text-[12.5px] font-medium text-slate-600 block mb-1">Due Date</label>
+          <label for="taskDueDate" class="text-[12.5px] font-medium text-slate-600 block mb-1">Due Date</label>
           <input id="taskDueDate" type="date" class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
         </div>
         <div>
-          <label class="text-[12.5px] font-medium text-slate-600 block mb-1">Due Time</label>
+          <label for="taskDueTime" class="text-[12.5px] font-medium text-slate-600 block mb-1">Due Time</label>
           <input id="taskDueTime" type="time" value="23:59" class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
         </div>
       </div>
       <div>
-        <label class="text-[12.5px] font-medium text-slate-600 block mb-1">Max Points</label>
+        <label for="taskMaxPoints" class="text-[12.5px] font-medium text-slate-600 block mb-1">Max Points</label>
         <input id="taskMaxPoints" type="number" min="1" value="100" class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
       </div>
       <div class="flex items-center justify-between border border-slate-200 rounded-md px-3 py-2.5">
@@ -259,7 +260,7 @@
         <input id="repeatToggle" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-400">
       </div>
       <div id="repeatIntervalRow" class="hidden">
-        <label class="text-[12.5px] font-medium text-slate-600 block mb-1">Repeat every</label>
+        <label for="taskRepeatSelect" class="text-[12.5px] font-medium text-slate-600 block mb-1">Repeat every</label>
         <select id="taskRepeatSelect" class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
           <option>Friday</option><option>Monday</option><option>Every 2 weeks</option><option>Last day of month</option>
         </select>
@@ -277,26 +278,26 @@
 
 <script src="../../assets/js/core/dialogs.js"></script>
 <script src="../../assets/js/core/discard-guard.js"></script>
-<script src="../../assets/js/core/navigation.js"></script>
-<script src="../../assets/js/core/ui.js"></script>
+<script src="../../assets/js/core/navigation.js?v=20261129-noadmin"></script>
+<script src="../../assets/js/core/ui.js?v=20261202-toast"></script>
 <script src="../../assets/js/core/accounts.js"></script>
-<script src="../../assets/js/core/tasks.js"></script>
-<script src="../../assets/js/core/vault.js"></script>
-<script src="../../assets/js/core/holidays.js"></script>
+<script src="../../assets/js/core/tasks.js?v=20261130-bullets"></script>
+<script src="../../assets/js/core/vault.js?v=20261201-managed"></script>
+<script src="../../assets/js/core/holidays.js?v=20261126-profile"></script>
 <script src="../../assets/js/core/attendance.js"></script>
 <script src="../../assets/js/core/audit.js"></script>
-<script src="../../assets/js/core/placements.js"></script>
+<script src="../../assets/js/core/placements.js?v=20261201-managed"></script>
 <script src="../../assets/js/core/retention.js"></script>
 <script src="../../assets/js/core/calendar.js?v=20261030-fast-picker"></script>
-<script src="../../assets/js/core/shell.js"></script>
+<script src="../../assets/js/core/shell.js?v=20261126-profile"></script>
 <script src="../../assets/js/script.js"></script><script src="../../assets/js/core/date.js"></script>
-<script src="../../assets/js/core/jobs.js"></script>
+<script src="../../assets/js/core/jobs.js?v=20261201-managed"></script>
 <script src="../../assets/js/export-logo-transparent.js"></script><script src="../../assets/js/export-logo-layout.js"></script><script src="../../assets/js/core/export-layout.js"></script><script src="../../assets/js/core/file-download.js"></script><script src="../../assets/js/core/text.js"></script>
-<script src="../../assets/js/core/postings-api.js?v=20261030-shared-letters"></script>
-<script src="../../assets/js/core/shared-letters.js?v=20261030"></script>
-<script src="../../assets/js/core/notifications.js"></script>
-<script src="../../assets/js/coordinator/database.js"></script>
+<script src="../../assets/js/core/postings-api.js?v=20261202-approval"></script>
+<script src="../../assets/js/core/shared-letters.js?v=20261202-approval"></script>
+<script src="../../assets/js/core/notifications.js?v=20261130-moa"></script>
+<script src="../../assets/js/coordinator/database.js?v=20261201-managed"></script>
 <script src="../../assets/js/coordinator/common.js"></script>
-<script src="../../assets/js/coordinator/classwork.js"></script>
+<script src="../../assets/js/coordinator/classwork.js?v=20261202-toast"></script>
 </body>
 </html>

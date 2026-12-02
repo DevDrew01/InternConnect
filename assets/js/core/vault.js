@@ -38,14 +38,35 @@ function partnerAccounts(company, code){
 function partnerCompanies(code){
     code = code || currentBatchCode();
     const saved = getJSON(PARTNERS_KEY, {});
-    const names = (code === SEED_CODE ? PARTNER_COMPANIES.slice() : []).concat(Object.keys(saved).filter(n => (saved[n].classCode || SEED_CODE) === code));
-    partnerAccounts('', code).forEach(u => { if(!names.some(n => n.toLowerCase() === u.company.toLowerCase())) names.push(u.company); });
-    return [...new Set(names)];
+    const names = databaseCompanies.filter(item => item.classCode === code).map(item => item.name);
+    (code === SEED_CODE ? PARTNER_COMPANIES : []).concat(Object.keys(saved).filter(n => (saved[n].classCode || SEED_CODE) === code), partnerAccounts('', code).map(u => u.company))
+        .forEach(name => { if(!names.some(n => n.toLowerCase() === name.toLowerCase())) names.push(name); });
+    return names;
+}
+// Companies the coordinator listed in the database because they have no account.
+let databaseCompanies = [];
+function cacheDatabaseCompanies(companies){ databaseCompanies = companies || []; }
+function managedCompany(name, code){
+    const wanted = String(name || '').toLowerCase();
+    return databaseCompanies.find(item => item.classCode === code && item.name.toLowerCase() === wanted) || null;
 }
 const partnerNames = (code) => partnerCompanies(code);
+// A company in the database takes its MOA date from the signed agreements on record, not from this browser.
+let databaseAgreements = [];
+function cacheDatabaseAgreements(companies){ databaseAgreements = companies || []; }
+function databaseAgreement(name, code){
+    const wanted = String(name || '').toLowerCase();
+    return databaseAgreements.find(item => item.classCode === code && item.company.toLowerCase() === wanted) || null;
+}
 function partnerInfo(name){
     const acc = partnerAccounts(name), saved = getJSON(PARTNERS_KEY, {})[name] || {};
-    return Object.assign({name, industry: '', hr: acc[0] ? acc[0].name : '', moaUntil: ''}, PARTNER_SEED[name] || {}, saved, {accounts: acc, removable: !!saved.addedBy && !acc.length});
+    const info = Object.assign({name, industry: '', hr: acc[0] ? acc[0].name : '', moaUntil: ''}, PARTNER_SEED[name] || {}, saved, {accounts: acc, removable: !!saved.addedBy && !acc.length});
+    const record = databaseAgreement(name, currentBatchCode());
+    if(record) Object.assign(info, {database: true, moaUntil: record.validUntil || '', moaScan: record.documents > 0, moaWaiting: record.waiting});
+    const managed = managedCompany(name, currentBatchCode());
+    if(managed && !managed.hasAccount) Object.assign(info, {managedId: managed.id, industry: managed.industry, hr: managed.contact, removable: managed.removable});
+    else if((getJSON('ic_session', {}) || {}).databaseAccount && !acc.length) info.localOnly = true;
+    return info;
 }
 function moaStatus(until){
     if(!until) return ['No MOA date', 'text-slate-500 bg-slate-50 border-slate-200'];

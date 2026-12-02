@@ -4,10 +4,22 @@ window.ICSharedLetters=(()=>{
   const me=()=>getJSON('ic_session',{}) || {};
   const code=()=>me().role==='partnercompany'?me().classCode:activeClassCode();
   const enabled=()=>!!(me().databaseAccount && ['coordinator','partnercompany'].includes(me().role));
-  const kind=type=>({'Endorsement letter':'endorsement','Acceptance letter':'acceptance'}[type]);
+  // Document types shared through the database, by their server name.
+  const TYPES={endorsement:'Endorsement letter',acceptance:'Acceptance letter',evaluation:'Supervisor evaluation',dtr:'DTR / attendance'};
+  const MOA='MOA / MOU';   // company-wide: kept in the Agreements folder, each with the date it is valid until
+  const kind=type=>type===MOA?'moa':Object.keys(TYPES).find(name=>TYPES[name]===type);
   async function load(company){
     const batch=code();
     const result=await window.ICVaultApi.list(company,batch);
+    let agreements=[];
+    // A failure here must not hide the interns' letters.
+    try{agreements=(await window.ICVaultApi.agreements(company,batch)).agreements;}
+    catch(error){showToast('Agreements could not be loaded. Close and reopen the vault to retry.','warn');}
+    let requests=[];
+    try{requests=(await window.ICVaultApi.requests(company,batch)).requests;}
+    catch(error){showToast('Change requests could not be loaded. Close and reopen the vault to retry.','warn');}
+    // What has been asked about a file, and whether this side may now replace it.
+    const asked=(target,id)=>{const list=requests.filter(item=>item.target===target && item.targetId===id);return {requests:list,approvedEdit:list.some(item=>item.action==='edit' && item.state==='approved' && item.byMe)};};
     contexts.set(company+'|'+batch,result);
     ensureVault(company);
     updateVault(company,v=>{
@@ -21,11 +33,26 @@ window.ICSharedLetters=(()=>{
         folder.internEmail=person.email;folders.set(person.email,folder.id);
       });
       v.files=v.files.filter(file=>!file.sharedLetter);
-      result.files.forEach(file=>v.files.push({...file,id:'shared-letter-'+file.id,letterId:file.id,sharedLetter:true,folder:folders.get(file.email),type:file.kind==='endorsement'?'Endorsement letter':'Acceptance letter'}));
+      result.files.forEach(file=>v.files.push({...file,...asked('letter',file.id),id:'shared-letter-'+file.id,letterId:file.id,sharedLetter:true,folder:folders.get(file.email),type:TYPES[file.kind]}));
+      agreements.forEach(file=>v.files.push({...file,...asked('agreement',file.id),id:'shared-moa-'+file.id,agreementId:file.id,sharedLetter:true,agreement:true,canEdit:file.own,version:1,folder:'agreements',type:MOA}));
     });
     return result;
   }
-  async function save(company,folder,type,file,existing=null){
+  // The directory cards and the bell show the MOA date, so they are refreshed after an agreement changes.
+  async function refreshStatus(){
+    if(me().role!=='coordinator' || typeof cacheDatabaseAgreements!=='function')return;
+    try{
+      cacheDatabaseAgreements((await window.ICCoordinatorApi.agreements()).companies);
+      if(typeof renderPartnerGrid==='function')renderPartnerGrid();
+      await window.ICNotifications?.load();
+    }catch(error){showToast('Saved. Reload the page to see the new MOA status.','info');}
+  }
+  async function changeAgreement(company,action){await action;await load(company);await refreshStatus();}
+  async function save(company,folder,type,file,existing=null,validUntil=''){
+    if(kind(type)==='moa'){
+      if(!validUntil)throw new Error('Give the date the agreement is valid until.');
+      return changeAgreement(company,window.ICVaultApi.uploadAgreement({company,classCode:code(),validUntil,file}));
+    }
     const v=ensureVault(company),path=folderPath(v,folder),studentFolder=path.find(item=>item.intern);
     if(!studentFolder)throw new Error('Select this student’s folder to upload their letter.');
     const context=contexts.get(company+'|'+code()) || await load(company);
@@ -37,5 +64,25 @@ window.ICSharedLetters=(()=>{
     await window.ICVaultApi.upload({company,classCode:code(),email,kind:kind(type),file,version:previous?.version || 0});
     await load(company);
   }
-  return {enabled,kind,load,save,async read(file){return (await window.ICVaultApi.read(file.letterId)).document;},async remove(company,file){await window.ICVaultApi.remove(file.letterId);await load(company);}};
+  async function verify(company,file){
+    if(file.agreement)return changeAgreement(company,window.ICVaultApi.verifyAgreement(file.agreementId));
+    await window.ICVaultApi.verify(file.letterId,file.version);await load(company);
+  }
+  async function read(file){return (await (file.agreement?window.ICVaultApi.readAgreement(file.agreementId):window.ICVaultApi.read(file.letterId))).document;}
+  async function remove(company,file){
+    if(file.agreement)return changeAgreement(company,window.ICVaultApi.removeAgreement(file.agreementId));
+    await window.ICVaultApi.remove(file.letterId);await load(company);
+  }
+  // Asking the other side to edit or delete a file, and answering such a request.
+  async function ask(company,file,action){
+    await window.ICVaultApi.askChange({target:file.agreement?'agreement':'letter',id:file.agreement?file.agreementId:file.letterId,action});
+    await load(company);
+  }
+  async function answer(company,file,request,decision){
+    await window.ICVaultApi.answerChange(request.id,decision);
+    await load(company);
+    if(file.agreement)await refreshStatus();
+    else await window.ICNotifications?.load();
+  }
+  return {enabled,kind,load,save,verify,read,remove,ask,answer};
 })();

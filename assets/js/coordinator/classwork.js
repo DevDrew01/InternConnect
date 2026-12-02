@@ -130,7 +130,7 @@ on('postTaskBtn', 'click', async () => {
     }
     if(editingTaskId){
         updateTask(editingTaskId, fields);
-        showToast('"' + esc(title) + '" updated.', 'success');
+        showToast('"' + title + '" updated.', 'success');
     } else {
         const list = getAllTasks();
         list.unshift(Object.assign({id: 't' + Date.now().toString(36), classCode: activeClassCode(), attachment: null, status: 'open',

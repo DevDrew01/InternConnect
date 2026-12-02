@@ -5,7 +5,9 @@ from pydantic import BaseModel, Field, field_validator
 import mysql.connector
 from db import database
 from security import hash_password, token_hash
-from student_auth import RegistrationProfile, STUDENT_QUERY, public_student
+from student_auth import RegistrationProfile, STUDENT_QUERY, public_student, plain_text, signup_rate
+from localtime import local_date
+from student_resume import Photo
 
 router = APIRouter()
 bearer = HTTPBearer()
@@ -22,15 +24,42 @@ def public_coordinator(account):
 
 
 class CoordinatorRegistration(RegistrationProfile):
+    program: str = Field(min_length=1, max_length=150)   # a coordinator's batch takes its program from here
     school: str = Field(min_length=1, max_length=200)
     theme: str = Field(default='sky', pattern=r'^(sky|emerald|rose)$')
 
-    @field_validator('school')
+    @field_validator('school', 'program')
     @classmethod
-    def school_name(cls, value):
+    def school_name(cls, value, info):
         if not value.strip():
-            raise ValueError('School is required.')
-        return value.strip()
+            raise ValueError('School is required.' if info.field_name == 'school' else 'Program is required.')
+        return plain_text(value.strip())
+
+
+def reject_pending(cursor, email):
+    """Remove a coordinator sign-up that was never approved, so the email and class code can be used again.
+    Only while pending, and only while their batches are still empty, exactly like rejecting a student or partner.
+    Returns (name, class codes). Raises ValueError and changes nothing otherwise."""
+    from audit import AUDIT_INSERT   # audit imports this module, so import it only when needed
+    cursor.execute('SELECT id,name,status FROM coordinator_accounts WHERE email=%s FOR UPDATE', (email.strip().lower(),))
+    found = cursor.fetchone()
+    if not found or found['status'] != 'pending':
+        raise ValueError('No pending coordinator found for this email. Approved coordinators cannot be rejected.')
+    cursor.execute('SELECT class_code FROM coordinator_batches WHERE coordinator_id=%s FOR UPDATE', (found['id'],))
+    codes = [row['class_code'] for row in cursor.fetchall()]
+    for code in codes:
+        for table, column in (('student_accounts', 'class_code'), ('companies', 'class_code')):
+            cursor.execute(f'SELECT COUNT(*) AS count FROM {table} WHERE {column}=%s', (code,))
+            if cursor.fetchone()['count']:
+                raise ValueError(f'Batch {code} already has interns or partner companies. Nothing was removed.')
+    for code in codes:
+        cursor.execute(AUDIT_INSERT, (code, 'administrator', 0, found['id'], f"coordinator-{found['id']}", 'Rejected coordinator sign-up', 'Deleted'))
+    cursor.execute('DELETE FROM coordinator_sessions WHERE account_id=%s', (found['id'],))
+    cursor.execute('DELETE FROM coordinator_batches WHERE coordinator_id=%s', (found['id'],))
+    for code in codes:
+        cursor.execute('DELETE FROM student_batches WHERE code=%s', (code,))
+    cursor.execute('DELETE FROM coordinator_accounts WHERE id=%s', (found['id'],))
+    return found['name'], codes
 
 
 class BatchCreate(BaseModel):
@@ -42,12 +71,17 @@ class BatchCreate(BaseModel):
     def nonempty(cls, value):
         if not value.strip():
             raise ValueError('This field is required.')
-        return value.strip()
+        return plain_text(value.strip())
 
 
 class BatchUpdate(BaseModel):
     term: str | None = Field(default=None, min_length=1, max_length=150)
     status: str | None = Field(default=None, pattern=r'^(active|closed|archived)$')
+
+    @field_validator('term')
+    @classmethod
+    def term_text(cls, value):
+        return value if value is None else plain_text(value)
 
 
 def coordinator(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
@@ -70,13 +104,14 @@ def owned_batch(cursor, code, account):
     return batch
 
 
-@router.post('/api/auth/coordinator/register', status_code=201)
+@router.post('/api/auth/coordinator/register', status_code=201, dependencies=[Depends(signup_rate)])
 def register(body: CoordinatorRegistration):
     encoded = hash_password(body.password)
     try:
         with database() as connection:
             cursor = connection.cursor()
-            cursor.execute('INSERT INTO coordinator_accounts (email,password_hash,name,program,school,theme,school_email,personal_email,avatar,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP())',
+            # No approval step (the user removed it on 2026-11-30): whoever completes this form is a coordinator.
+            cursor.execute('INSERT INTO coordinator_accounts (email,password_hash,name,program,school,theme,school_email,personal_email,avatar,status,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,\'active\',UTC_TIMESTAMP())',
                            (body.email, encoded, body.name, body.program, body.school, body.theme, body.schoolEmail, body.personalEmail, body.avatar))
             account_id = cursor.lastrowid
             cursor.execute('INSERT INTO student_batches (code,program,school,theme) VALUES (%s,%s,%s,%s)', (body.classCode, body.program, body.school, body.theme))
@@ -85,7 +120,7 @@ def register(body: CoordinatorRegistration):
         if error.errno == 1062:
             raise HTTPException(409, 'This email or class code is already registered. Use a new class code, or sign in.') from None
         raise
-    return {'message': 'Coordinator account and initial batch created.'}
+    return {'message': 'Account and batch created. You can now sign in.', 'status': 'active'}
 
 
 @router.get('/api/coordinator/state')
@@ -95,9 +130,16 @@ def state(account=Depends(coordinator)):
         cursor.execute('SELECT b.*,o.term,o.created_at FROM student_batches b JOIN coordinator_batches o ON o.class_code=b.code WHERE o.coordinator_id=%s ORDER BY o.created_at,b.code', (account['id'],))
         batches = cursor.fetchall()
         cursor.execute(STUDENT_QUERY + 'JOIN coordinator_batches o ON o.class_code=a.class_code WHERE o.coordinator_id=%s', (account['id'],))
-        students = [dict(public_student(row), requestedAt=row['created_at'].date().isoformat()) for row in cursor.fetchall()]
+        students = [dict(public_student(row), requestedAt=local_date(row['created_at']).isoformat()) for row in cursor.fetchall()]
     account['class_code'] = batches[0]['code'] if batches else ''
-    return {'user': public_coordinator(account), 'batches': [dict(code=b['code'], program=b['program'], school=b['school'], theme=b['theme'], status=b['status'], term=b['term'], createdAt=b['created_at'].date().isoformat(), coordinator=account['email']) for b in batches], 'students': students}
+    return {'user': public_coordinator(account), 'batches': [dict(code=b['code'], program=b['program'], school=b['school'], theme=b['theme'], status=b['status'], term=b['term'], createdAt=local_date(b['created_at']).isoformat(), coordinator=account['email']) for b in batches], 'students': students}
+
+
+@router.put('/api/coordinator/profile/photo')
+def save_photo(body: Photo, account=Depends(coordinator)):
+    with database() as connection:
+        connection.cursor().execute('UPDATE coordinator_accounts SET avatar=%s WHERE id=%s', (body.avatar, account['id']))
+    return {'ok': True}
 
 
 @router.delete('/api/auth/coordinator/session')
@@ -169,13 +211,25 @@ def decide_student(code: str, body: Decision, account=Depends(coordinator)):
         batch = owned_batch(cursor, code, account)
         if body.action == 'approve' and batch['status'] != 'active':
             raise HTTPException(400, 'Reopen this batch before approving students.')
-        cursor.execute('SELECT id,status FROM student_accounts WHERE email=%s AND class_code=%s FOR UPDATE', (body.email.strip().lower(), code))
+        cursor.execute('SELECT a.id,a.status,al.state AS alumni_state FROM student_accounts a LEFT JOIN student_alumni al ON al.student_id=a.id '
+                       'WHERE a.email=%s AND a.class_code=%s FOR UPDATE', (body.email.strip().lower(), code))
         student = cursor.fetchone()
         if not student or student['status'] != 'pending':
             raise HTTPException(409, 'This request was already handled or is no longer available.')
+        graduate = student.get('alumni_state') == 'pending'
+        if graduate:
+            # One decision covers both, so approving a graduate request can never create an intern.
+            from audit import AUDIT_INSERT
+            cursor.execute(AUDIT_INSERT, (code, 'coordinator', account['id'], student['id'], f"alumni-{student['id']}",
+                                          'Approved graduate as alumni' if body.action == 'approve' else 'Rejected graduate sign-up',
+                                          'Success' if body.action == 'approve' else 'Deleted'))
         if body.action == 'approve':
             cursor.execute("UPDATE student_accounts SET status='active' WHERE id=%s", (student['id'],))
+            if graduate:
+                cursor.execute("UPDATE student_alumni SET state='approved',decided_at=UTC_TIMESTAMP(),decided_by=%s WHERE student_id=%s", (account['id'], student['id']))
         else:
+            if student.get('alumni_state'):
+                cursor.execute('DELETE FROM student_alumni WHERE student_id=%s', (student['id'],))
             cursor.execute('DELETE FROM student_sessions WHERE account_id=%s', (student['id'],))
             cursor.execute('DELETE FROM student_accounts WHERE id=%s', (student['id'],))
     return {'ok': True}

@@ -248,7 +248,8 @@ function initStudentJobs({currentUserRecord, isAlumni, session, show, hide, toas
     renderJobCards();
     list?.insertAdjacentHTML('afterbegin', '<p id="postingsLoading" class="text-[12.5px] text-slate-400 py-4">Loading available postings…</p>');
     if(window.ICPostingApi){
-      try { setSharedPostings(await window.ICPostingApi.list((session() || {}).classCode || SEED_CODE)); }
+      // Signed-in accounts ask the server, which decides what interns and alumni may see.
+      try { setSharedPostings((session() || {}).databaseAccount ? await window.ICStudentApi.postings() : await window.ICPostingApi.list((session() || {}).classCode || SEED_CODE)); }
       catch(error){ toast('Shared postings are unavailable. Showing postings saved in this browser.', 'info'); }
     }
     document.getElementById('postingsLoading')?.remove();

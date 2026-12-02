@@ -7,7 +7,7 @@ function renderStudentRecordNotifications(me, mine, myTasks, mySub){
             const x = mySub(id);
             if(!x.status || x.status === 'Pending Review') return;
             items.push({date: (st[id + '|' + me.name] || {}).at || x.date || '', icon: x.status === 'Verified' ? 'fa-check' : 'fa-rotate-left', tone: x.status === 'Verified' ? 'bg-emerald-50 text-emerald-500' : 'bg-amber-50 text-amber-500',
-                text: 'Your <strong>' + esc(taskInfo(id).title) + '</strong> was ' + ({'Verified': 'verified and added to your resume', 'Needs Revision': 'returned for revision', 'Rejected': 'rejected'})[x.status] + (x.feedback ? ': “' + esc(x.feedback) + '”' : '')});
+                text: 'Your <strong>' + esc(taskInfo(id).title) + '</strong> was ' + ({'Verified': x.databaseReport ? 'verified' : 'verified and added to your resume', 'Needs Revision': 'returned for revision', 'Rejected': 'rejected'})[x.status] + (x.feedback ? ': “' + esc(x.feedback) + '”' : '')});
         });
         myTasks().filter(t => t.status === 'open' && !mySub(t.id).status).forEach(t => items.push({date: t.dueDate, icon: 'fa-file-lines', tone: 'bg-indigo-50 text-indigo-500', text: '<strong>' + esc(t.title) + '</strong> is due ' + formatDate(t.dueDate)}));
         const DAY_RESULT = {accepted: 'accepted', rejected: 'rejected', excused: 'excused', unexcused: 'kept as absent'};

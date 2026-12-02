@@ -33,26 +33,77 @@ function startSession(user, message){
 // Enter submits the login, forgot password and sign up steps (these pages have no <form>)
 if(NO_PAGE_DISCARD) document.addEventListener('keydown', (e) => {
     if(e.key !== 'Enter' || e.isComposing || !e.target.matches || !e.target.matches('input:not([type=checkbox]):not([type=radio]), select') || document.querySelector('[data-ask]')) return;
-    const b = ['loginSubmitBtn', 'sendResetLinkBtn', 'regNext1', 'regNext2', 'enterDashboardBtn'].map(id => document.getElementById(id)).find(x => x && !x.disabled);
+    const b = ['loginSubmitBtn', 'sendResetLinkBtn', 'regContinue', 'sendCodeBtn'].map(id => document.getElementById(id)).find(x => x && !x.disabled);
     if(b){ e.preventDefault(); b.click(); }
 });
 
 
 /* ============ Register (same code for Coordinator, Student and Partner) ============ */
 
-// Put Back What Was Typed Before (when pressing the back arrow)
+// St. Jude accounts use this address. Interns who type another one see a note, never a block (PLAN.md Phase 12C).
+const SCHOOL_EMAIL_DOMAIN = 'phinmaed.com';
+
+// Page order per role. Interns and partners start with the class code, so a wrong code fails on the first page.
+// Every flow ends with the email and password page, which also submits, so the password is never carried between pages.
+const SIGNUP_STEPS = {student: ['class', 'details', 'account'], partnercompany: ['class', 'details', 'account'], coordinator: ['details', 'class', 'account']};
+function signupStep(){ return Number((document.querySelector('[id^="tab-register"]') || {id: ''}).id.replace('tab-register', '')) || 0; }
+function signupNext(){ goTo('register' + (signupStep() + 1)); }
+// The back arrow sits beside the InternConnect name: once in the side panel, once in the small-screen header.
+function onSignupBack(handler){ document.querySelectorAll('[data-signup-back]').forEach(button => button.addEventListener('click', handler)); }
+function signupBack(){
+    const step = signupStep();
+    const first = getDraft().Alumni ? 2 : 1;   // alumni have no class code page
+    if(step > first) return goTo('register' + (step - 1));
+    window.location.href = pageFor('login') + (currentRole() === 'student' ? '#create' : '#create-organization');
+}
+
+// One draft per sign-up: starting another account type begins a new one. Old drafts may hold a password; drop it.
+(function startDraft(){
+    const role = document.body.dataset.role;
+    if(!role || !document.querySelector('[id^="tab-register"]')) return;
+    const draft = getDraft();
+    // Intern and Alumni share these pages; the choice screen says which with ?as=.
+    const as = role === 'student' ? new URLSearchParams(location.search).get('as') : null;
+    if((draft.role && draft.role !== role) || (as && !!draft.Alumni !== (as === 'alumni'))) sessionStorage.removeItem('ic_reg');
+    else if('Password' in draft){ delete draft.Password; sessionStorage.setItem('ic_reg', JSON.stringify(draft)); }
+    saveDraft(as ? {role, Alumni: as === 'alumni'} : {role});
+})();
+
+// Alumni mode: show the alumni-only fields, hide the intern-only ones and use the alumni wording.
+(function showAlumniMode(){
+    if(document.body.dataset.role !== 'student' || !getDraft().Alumni) return;
+    document.querySelectorAll('[data-alumni-only]').forEach(el => el.classList.remove('hidden'));
+    document.querySelectorAll('[data-intern-only]').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll('[data-alumni-text]').forEach(el => { el.textContent = el.dataset.alumniText; });
+})();
+
+// Never kept in the draft. By id, not by type: the show-password button turns a password box into a text box.
+const NEVER_SAVED = ['regPassword', 'regPasswordConfirm', 'regCode'];
+
+// Put Back What Was Typed Before (when going back a page). Passwords and the code are handled by their own page.
 (function restoreDraft(){
     const draft = getDraft();
     document.querySelectorAll('input[id^="reg"], select[id^="reg"]').forEach(el => {
         const key = el.id.slice(3);
-        if(el.type !== 'file' && draft[key] && key !== 'Code') el.value = draft[key];
+        if(el.type === 'file' || el.type === 'checkbox' || NEVER_SAVED.includes(el.id)) return;
+        if(draft[key]) el.value = draft[key];
     });
-    const preview = document.getElementById('avatarPreview');
-    if(preview && draft.avatar){
-        preview.src = draft.avatar;
-        preview.classList.remove('hidden');
-        document.getElementById('avatarIcon').classList.add('hidden');
-    }
+})();
+
+// Keep each typed field in the draft as soon as it changes, so Back and Continue never lose it.
+document.addEventListener('input', (e) => {
+    const el = e.target;
+    if(!document.body.dataset.role || !el.id || !el.id.startsWith('reg') || el.type === 'checkbox' || NEVER_SAVED.includes(el.id)) return;
+    saveDraft({[el.id.slice(3)]: el.value.trim()});
+});
+
+// Pages after the class code say which class the person is joining.
+(function showJoinedBatch(){
+    const line = document.querySelector('[data-signup-batch]');
+    const draft = getDraft();
+    if(!line || !draft.BatchProgram || currentRole() === 'coordinator') return;
+    line.textContent = 'Joining ' + draft.ClassCode + ' · ' + draft.BatchProgram + (draft.BatchCoordinator ? ' · Coordinator: ' + draft.BatchCoordinator : '');
+    line.classList.remove('hidden');
 })();
 
 function passwordRequirements(password){
@@ -67,9 +118,7 @@ function passwordRequirements(password){
 
 
 
-function registrationEmailError(email, role, usePersonalEmail){
-    const hasValidFormat = /^[^\s@]+@[^\s@]+\.[^\s@.]+(?:\.[^\s@.]+)*$/i.test(email);
-    const hasAllowedEnding = /\.(?:edu|edu\.ph|com)$/i.test(email);
-    if(!hasValidFormat || !hasAllowedEnding) return 'Use a valid email ending in .edu, .edu.ph, or .com.';
-    return '';
+// Any ordinary address (company.com.ph, .org, .net, .ph ...). Same rule as the server (student_auth.EMAIL_PATTERN).
+function registrationEmailError(email){
+    return /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)*\.[A-Za-z]{2,}$/.test(email) ? '' : 'Use a valid email address.';
 }

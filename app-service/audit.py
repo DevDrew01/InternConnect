@@ -1,4 +1,5 @@
 """Server-recorded activity; clients cannot create or rewrite audit entries."""
+import re
 from datetime import timedelta
 from fastapi import APIRouter, Depends
 from db import database
@@ -7,14 +8,31 @@ from coordinator_auth import coordinator
 router = APIRouter()
 
 
+def short_hashes(action):
+    """The stored entry keeps the whole hash; the screen shows its first characters."""
+    return re.sub(r'\[sha256:([0-9a-f]{12})[0-9a-f]{52}\]', r'[sha256:\1…]', action)
+
+
 def resource_label(resource_id):
     value=str(resource_id)
     if value.startswith('letter-'):
         return 'Letter '+value[7:]
+    if value.startswith('moa-'):
+        return 'MOA '+value[4:]
+    if value.startswith('company-'):
+        return 'Company '+value[8:]
+    if value.startswith('application-'):
+        return 'Application '+value[12:]
     if value.startswith('attendance-'):
         return 'Attendance '+value[11:]
     if value.startswith('holiday-'):
         return 'Holiday '+value[8:]
+    if value.startswith('placement-'):
+        return 'Placement '+value[10:]
+    if value.startswith('alumni-'):
+        return 'Alumni '+value[7:]
+    if value.startswith('coordinator-'):
+        return 'Coordinator '+value[12:]
     return 'Task '+value
 
 
@@ -46,5 +64,5 @@ def activity(class_code: str, account=Depends(coordinator)):
                        (class_code, account['id']))
         return {'entries': [dict(id=row['id'], at=(row['created_at']+timedelta(hours=8)).strftime('%Y-%m-%d %H:%M:%S'),
                     user=row['actor_role'].title()+' #'+str(row['actor_id']),
-                    action=row['action']+' · '+resource_label(row['resource_id'])+(' · Student #'+str(row['subject_id']) if row['subject_id'] else ''),
+                    action=short_hashes(row['action'])+' · '+resource_label(row['resource_id'])+(' · Student #'+str(row['subject_id']) if row['subject_id'] else ''),
                     status=row['status']) for row in cursor.fetchall()]}

@@ -6,7 +6,7 @@ The student Job Matching page sends the saved resume skills and current posting 
 
 The response also carries the similarity cutoff `threshold` (τ) and a `meets_threshold` flag per match. τ defaults to 0.60, the development baseline in the thesis, and can be set with the `IC_MATCH_THRESHOLD` environment variable (a number from 0 to 1; anything else falls back to 0.60). It is not yet calibrated on human-rated pairs. The Job Matching page shows an automatic fallback (key skills, closest O*NET occupations, links to LinkedIn and JobStreet) when no eligible posting reaches τ. Distance is used only as an optional radius filter and a tie-breaker, never as part of the score.
 
-For local browser development, the API allows requests from `localhost` and `127.0.0.1` origins. Set `IC_AI_API_BASE` in the page before `assets/js/core/ai-matching.js` if the service uses a different URL. To allow a deployed frontend, set `IC_AI_ALLOWED_ORIGINS` on the API server to a comma-separated list of its exact origins.
+For local browser development (`IC_ENV=development`, set by `start-local.cmd`), the API allows requests from `localhost` and `127.0.0.1` origins and serves `/docs`. Set the variable yourself when starting the service by hand. Without it both are off; never set it on a public server. Set `IC_AI_API_BASE` in the page before `assets/js/core/ai-matching.js` if the service uses a different URL. To allow a deployed frontend, set `IC_AI_ALLOWED_ORIGINS` on the API server to a comma-separated list of its exact origins.
 
 Place the full **O*NET 31.0 CSV ZIP** at `ai-service/onet_data/onet_database.zip`, then run this from the repository root:
 
@@ -38,6 +38,10 @@ Rank requests may optionally include `onet_soc_code` on a posting. A valid code 
 Occupation profiles provide context for defining and reviewing requirements. They do not prove a student has those skills or that every employer requires them, so they are not appended automatically to embedding inputs. Current matching still compares the supplied student and posting skill lists. More imported data alone does not establish improved accuracy: local job/student examples and human relevance judgments are still needed to measure ranking accuracy and calibrate thresholds. Displayed percentages are scaled cosine similarities, not probabilities of suitability.
 
 O*NET data source and attribution details are in [ONET_DATA_NOTICE.md](ONET_DATA_NOTICE.md).
+
+## Drafting resume bullets
+
+`POST /api/resume/draft` with `{"report": "..."}` returns up to 8 drafts (`position`, `source` sentence, `bullet`, `skills`). `resume_drafting.py` is rule-based (`rules-v1`): it splits the report into sentences, drops negated, planned and commentary sentences, removes first-person wording and matches O*NET skill names that appear in the sentence. It uses no language model and adds no facts, but its rules are English-only and have not been evaluated on real reports.
 
 ## Evaluating the matching engine
 

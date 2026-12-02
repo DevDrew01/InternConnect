@@ -10,7 +10,11 @@ function renderSubmissionDetail(taskId, index){
     statusEl.textContent = sub.status;
     statusEl.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full border ' + sub.statusClass;
     document.getElementById('subDetailRaw').textContent = sub.raw;
-    document.getElementById('subDetailBullet').textContent = sub.bullet;
+    const bulletBox = document.getElementById('subDetailBullet');
+    if(sub.databaseReport) window.ICResumeBullets.render(bulletBox, taskId, sub);
+    else{ window.ICResumeBullets.leave(); bulletBox.textContent = sub.bullet; }
+    // A database report's bullets are decided one by one, so approving the report does not publish them.
+    document.getElementById('td-approveBtn').innerHTML = '<i class="fa-solid fa-check mr-1.5"></i>' + (sub.databaseReport ? 'Approve Report' : 'Approve &amp; Push to Verified Resume');
     currentSubIndex = index;
     const g = getGrades()[gradeKey(taskId, sub.databaseReport?sub.email:sub.name)];
     document.getElementById('gradeInput').value = g ? g.score : '';
@@ -99,7 +103,7 @@ on('td-approveBtn', 'click', async () => {
     const sub = taskInfo(currentTaskId).submissions[currentSubIndex];
     if(await reviewSubmission(currentTaskId, sub, 'Verified', document.getElementById('gradeFeedback').value.trim())===false) return;
     afterReview();
-    showToast(sub.name + "'s log approved and pushed to verified resume.", 'success');
+    showToast(sub.name + (sub.databaseReport ? "'s report approved. Now check the drafted resume bullets." : "'s log approved and pushed to verified resume."), 'success');
 });
 on('td-reviseBtn', 'click', async () => {
     const sub = taskInfo(currentTaskId).submissions[currentSubIndex];

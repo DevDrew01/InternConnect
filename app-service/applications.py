@@ -8,6 +8,11 @@ from db import database
 from student_auth import student, public_student
 from partner_auth import partner
 from coordinator_auth import coordinator
+from alumni import INTERN_POSTING, ALUMNI_POSTING, is_alumni, is_internship, check_eligible
+from resume_bullets import approved_bullets
+from managed_partners import managed_company
+from audit import AUDIT_INSERT
+from localtime import local_date, today
 
 router = APIRouter()
 QUERY = 'SELECT a.*,s.email,s.name,s.class_code,s.student_number,b.program,c.name AS company FROM internship_applications a JOIN student_accounts s ON s.id=a.student_id JOIN student_batches b ON b.code=s.class_code JOIN companies c ON c.id=a.company_id '
@@ -19,7 +24,7 @@ def decode(value):
 
 def public_application(row):
     return dict(id=row['id'], job=row['posting_id'], title=row['title'], company=row['company'],
-                date=row['created_at'].date().isoformat(), status=row['status'],
+                date=local_date(row['created_at']).isoformat(), status=row['status'],
                 internship=bool(row['internship']), email=row['email'], name=row['name'],
                 classCode=row['class_code'], program=row['program'], databaseApplication=True,
                 resume=decode(row['resume_snapshot']))
@@ -37,14 +42,15 @@ def apply(body: Apply, account=Depends(student)):
             # Serialize concurrent applications from this student.
             cursor.execute('SELECT id FROM student_accounts WHERE id=%s FOR UPDATE', (account['id'],))
             cursor.fetchone()
-            cursor.execute("SELECT p.*,c.class_code FROM job_postings p JOIN companies c ON c.id=p.company_id WHERE p.id=%s AND c.class_code=%s FOR UPDATE", (body.postingId, account['class_code']))
+            cursor.execute((ALUMNI_POSTING if is_alumni(account) else INTERN_POSTING) + ' AND p.id=%s FOR UPDATE', (account['class_code'], body.postingId))
             posting = cursor.fetchone()
             if not posting or posting['status'] != 'open':
                 raise HTTPException(400, 'This posting is no longer available.')
             job = decode(posting['payload'])
-            if job.get('deadlineISO') and date.fromisoformat(job['deadlineISO']) < date.today():
+            if job.get('deadlineISO') and date.fromisoformat(job['deadlineISO']) < today():
                 raise HTTPException(400, 'The application deadline has passed.')
-            internship = job['type'].startswith('Internship')
+            check_eligible(account, job['type'])
+            internship = is_internship(job['type'])
             if internship:
                 cursor.execute("SELECT id FROM internship_applications WHERE student_id=%s AND internship=1 AND status IN ('Pending','Accepted') LIMIT 1", (account['id'],))
                 if cursor.fetchone():
@@ -54,7 +60,8 @@ def apply(body: Apply, account=Depends(student)):
             resume = decode(saved['payload']) if saved else None
             if not resume or not resume.get('savedAt') or not resume.get('hard'):
                 raise HTTPException(400, 'Save your resume with at least one technical skill before applying.')
-            snapshot = dict(resume, profile=public_student(account))
+            snapshot = dict(resume, profile=public_student(account),
+                            verified=[item['text'] for item in approved_bullets(cursor, [account['id']])])
             cursor.execute("INSERT INTO internship_applications (student_id,posting_id,company_id,title,internship,resume_snapshot,status,created_at,updated_at) VALUES (%s,%s,%s,%s,%s,%s,'Pending',UTC_TIMESTAMP(),UTC_TIMESTAMP())", (account['id'], body.postingId, posting['company_id'], job['title'], internship, json.dumps(snapshot)))
     except mysql.connector.IntegrityError as error:
         if error.errno == 1062:
@@ -91,6 +98,13 @@ class Status(BaseModel):
     status: str = Field(pattern=r'^(Pending|Accepted|Not Selected)$')
 
 
+def save_decision(cursor, application_id, current, status):
+    """Accepted and Not Selected are final, whoever records them. The application row is already locked."""
+    if current != 'Pending' and status != current:
+        raise HTTPException(409, 'This application already has a final decision. Refresh to see its status.')
+    cursor.execute('UPDATE internship_applications SET status=%s,updated_at=UTC_TIMESTAMP() WHERE id=%s', (status, application_id))
+
+
 @router.put('/api/partner/applications/{application_id}')
 def decide(application_id: int, body: Status, account=Depends(partner)):
     with database() as connection:
@@ -99,7 +113,23 @@ def decide(application_id: int, body: Status, account=Depends(partner)):
         row = cursor.fetchone()
         if not row:
             raise HTTPException(404, 'Application not found.')
-        if row['status'] != 'Pending' and body.status != row['status']:
-            raise HTTPException(409, 'This application already has a final decision. Refresh to see its status.')
-        cursor.execute('UPDATE internship_applications SET status=%s,updated_at=UTC_TIMESTAMP() WHERE id=%s', (body.status, application_id))
+        save_decision(cursor, application_id, row['status'], body.status)
+    return {'ok': True}
+
+
+@router.put('/api/coordinator/applications/{application_id}')
+def decide_for_company(application_id: int, body: Status, account=Depends(coordinator)):
+    """The coordinator records the decision of a company that has no account."""
+    with database() as connection:
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute('SELECT a.status,a.company_id,a.student_id FROM internship_applications a JOIN student_accounts s ON s.id=a.student_id '
+                       'JOIN coordinator_batches o ON o.class_code=s.class_code WHERE a.id=%s AND o.coordinator_id=%s FOR UPDATE', (application_id, account['id']))
+        row = cursor.fetchone()
+        if not row:
+            raise HTTPException(404, 'Application not found.')
+        company = managed_company(cursor, row['company_id'], account)
+        save_decision(cursor, application_id, row['status'], body.status)
+        if row['status'] != body.status:
+            cursor.execute(AUDIT_INSERT, (company['class_code'], 'coordinator', account['id'], row['student_id'], f'application-{application_id}',
+                                          f'Recorded {body.status} for {company["name"]}'[:200], 'Success'))
     return {'ok': True}
