@@ -41,7 +41,9 @@ O*NET data source and attribution details are in [ONET_DATA_NOTICE.md](ONET_DATA
 
 ## Drafting resume bullets
 
-`POST /api/resume/draft` with `{"report": "..."}` returns up to 8 drafts (`position`, `source` sentence, `bullet`, `skills`). `resume_drafting.py` is rule-based (`rules-v1`): it splits the report into sentences, drops negated, planned and commentary sentences, removes first-person wording and matches O*NET skill names that appear in the sentence. It uses no language model and adds no facts, but its rules are English-only and have not been evaluated on real reports.
+`POST /api/resume/new-skills` with `{"text": "...", "report": "..."}` returns the O*NET skills an edited bullet names that its report does not say were used.
+
+`POST /api/resume/draft` with `{"report": "..."}` returns up to 8 drafts (`position`, `source` sentence, `bullet`, `skills`). It also returns `skipped` (`source`, `reason`, `skills`): every sentence that was not drafted, and why. `resume_drafting.py` is rule-based (`rules-v2`): it splits the report into sentences, leaves out negated, planned, unfinished and commentary sentences, work by other people, training received and text not fully in English, removes first-person wording and matches O*NET skill names that appear in the sentence. It uses no language model and adds no facts, but its rules are English-only and have not been evaluated on real reports.
 
 ## Evaluating the matching engine
 

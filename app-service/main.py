@@ -4,9 +4,9 @@ import math
 import os
 import secrets
 from uuid import uuid4
-from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi import FastAPI, Depends, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from session_cookies import session_token, set_session, clear_session
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 import mysql.connector
@@ -32,6 +32,9 @@ from vault_letters import router as vault_letters_router
 from alumni import router as alumni_router, INTERN_POSTING, ALUMNI_POSTING, is_alumni, is_internship
 from agreements import router as agreements_router
 from vault_requests import router as vault_requests_router
+from resume_codes import router as resume_codes_router
+from resume_corrections import router as resume_corrections_router
+from report_checks import router as report_checks_router
 
 # Development conveniences (any localhost origin, the interactive API pages) stay off unless IC_ENV=development,
 # so a server that sets nothing is the safe one. start-local.cmd sets it for local work.
@@ -57,11 +60,14 @@ app.include_router(alumni_router)
 app.include_router(agreements_router)
 app.include_router(vault_requests_router)
 app.include_router(managed_partners_router)
+app.include_router(resume_codes_router)
+app.include_router(resume_corrections_router)
+app.include_router(report_checks_router)
 app.add_middleware(CORSMiddleware,
     allow_origins=[x.strip() for x in os.getenv('IC_APP_ALLOWED_ORIGINS', '').split(',') if x.strip()],
     allow_origin_regex=r'^https?://(localhost|127\.0\.0\.1)(:\d+)?$' if DEVELOPMENT else None,
-    allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['Content-Type', 'Authorization'])
-bearer = HTTPBearer()
+    allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['Content-Type', 'Authorization'],
+    allow_credentials=True)  # the pages send the HttpOnly session cookie (session_cookies.py)
 # The largest valid request is a deployment with two signed scans of 2 MB each, sent as text. Anything bigger is refused
 # before it is read. (A reverse proxy should enforce the same cap in front of the app.)
 MAX_REQUEST_BYTES = int(os.getenv('IC_MAX_REQUEST_BYTES', '4700000'))
@@ -171,7 +177,7 @@ def health():
         for table in ('audit_events', 'companies', 'partner_accounts', 'posting_sessions', 'job_postings',
                       'student_batches', 'student_accounts', 'student_sessions',
                       'coordinator_accounts', 'coordinator_batches', 'coordinator_sessions',
-                      'login_attempts', 'partner_profiles', 'student_resumes', 'internship_applications', 'official_placements', 'student_attendance', 'attendance_holidays', 'attendance_absences', 'attendance_attempts', 'classwork_tasks', 'narrative_reports', 'resume_drafts', 'resume_bullets', 'resume_bullet_seals', 'notification_receipts', 'vault_letters', 'student_alumni', 'vault_verifications', 'placement_completions', 'company_agreements', 'managed_companies', 'vault_change_requests'):
+                      'login_attempts', 'partner_profiles', 'student_resumes', 'internship_applications', 'official_placements', 'student_attendance', 'attendance_holidays', 'attendance_absences', 'attendance_attempts', 'classwork_tasks', 'narrative_reports', 'resume_drafts', 'resume_bullets', 'resume_bullet_seals', 'resume_skipped', 'resume_bullet_checks', 'resume_codes', 'resume_bullet_corrections', 'resume_correction_requests', 'notification_receipts', 'vault_letters', 'student_alumni', 'vault_verifications', 'placement_completions', 'company_agreements', 'managed_companies', 'vault_change_requests'):
             cursor.execute(f'SELECT * FROM {table} LIMIT 0')
             cursor.fetchall()
     return {'status': 'ok', 'database': 'mysql'}
@@ -244,24 +250,31 @@ def authenticate(body: Login, role: str | None = None, request: Request | None =
     return {'token': token, 'user': user}
 
 
+def signed_in(result, request, response):
+    """The browser gets the token as an HttpOnly cookie; the body keeps it for scripts that send it as a bearer header."""
+    if response is not None:
+        set_session(response, result['user']['role'], result['token'], request)
+    return result
+
+
 @app.post('/api/auth/login')
-def unified_login(body: Login, request: Request = None):
-    return authenticate(body, None, request)
+def unified_login(body: Login, request: Request = None, response: Response = None):
+    return signed_in(authenticate(body, None, request), request, response)
 
 
 @app.post('/api/auth/partner/login')
-def login(body: Login, request: Request = None):
-    return authenticate(body, 'partnercompany', request)
+def login(body: Login, request: Request = None, response: Response = None):
+    return signed_in(authenticate(body, 'partnercompany', request), request, response)
 
 
 @app.post('/api/auth/student/login')
-def student_login(body: Login, request: Request = None):
-    return authenticate(body, 'student', request)
+def student_login(body: Login, request: Request = None, response: Response = None):
+    return signed_in(authenticate(body, 'student', request), request, response)
 
 
 @app.post('/api/auth/coordinator/login')
-def coordinator_login(body: Login, request: Request = None):
-    return authenticate(body, 'coordinator', request)
+def coordinator_login(body: Login, request: Request = None, response: Response = None):
+    return signed_in(authenticate(body, 'coordinator', request), request, response)
 
 
 @app.get('/api/partner/me')
@@ -270,9 +283,10 @@ def partner_profile(account=Depends(partner)):
 
 
 @app.delete('/api/auth/partner/session')
-def logout(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+def logout(response: Response, request: Request, token: str = Depends(session_token('partnercompany'))):
     with database() as connection:
-        connection.cursor().execute('DELETE FROM posting_sessions WHERE token_hash=%s', (token_hash(credentials.credentials),))
+        connection.cursor().execute('DELETE FROM posting_sessions WHERE token_hash=%s', (token_hash(token),))
+    clear_session(response, 'partnercompany', request)
     return {'ok': True}
 
 

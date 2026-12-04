@@ -112,6 +112,9 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
     get('pv-hardskills').innerHTML=skillColumns(hard);
   }
 
+  // The sample chips written in the page have no inline handler (the Content-Security-Policy blocks those), so one listener removes them.
+  document.addEventListener('click', e => { const button = e.target.closest('[data-remove-chip]'); if(button) button.closest('.tag-chip')?.remove(); });
+
   function wireTagInput(inputId, chipClass){
     const input=document.getElementById(inputId); if(!input) return;
     input.addEventListener('keydown',e=>{
@@ -305,6 +308,7 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
       if(!datesValid()) return;
       const d = collect();
       if(!d.hard.length) return toast('Add at least 1 hard skill.', 'warn');
+      if(d.custom.some(c => reservedResumeTitle(c.title))) return toast(RESERVED_TITLE_MESSAGE, 'warn');
       const button = $r('saveSkillsBtn');
       if(button.disabled) return;
       button.disabled = true;
@@ -312,10 +316,43 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
         if(await savePart(d)){ renderResumePreview(); $r('saveSkillsMicrocopy')?.classList.remove('hidden'); toast('Saved. Your resume preview has been updated.', 'success'); }
       }finally{ button.disabled = false; }
     });
-    $r('exportResumePdfBtn')?.addEventListener('click', () => {
-      if(!datesValid()) return;
+    // Codes printed on exported PDFs (PLAN.md Phase 16, step 16E). A partner or coordinator types one to see the true verified lines.
+    async function renderCodes(){
+      const box = $r('resumeCodes');
+      if(!box || !me.databaseAccount) return;
+      let codes = [];
+      try { codes = (await window.ICStudentApi.resumeCodes()).codes || []; } catch(error){ return; }
+      box.classList.toggle('hidden', !codes.length);
+      $r('resumeCodesCount').textContent = codes.filter(c => !c.withdrawnOn).length;
+      $r('resumeCodesList').innerHTML = codes.map(c => '<li class="flex flex-wrap items-center justify-between gap-2 py-2">'
+        + '<div class="text-[12.5px] text-slate-700"><span class="font-mono font-semibold tracking-wide">' + escR(c.code) + '</span>'
+        + '<span class="text-[11px] text-slate-400 ml-2">' + escR('made ' + formatDate(c.issuedOn) + ' · ' + c.lines + ' verified line' + (c.lines === 1 ? '' : 's')) + '</span></div>'
+        + (c.withdrawnOn ? '<span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">' + escR('Withdrawn ' + formatDate(c.withdrawnOn)) + '</span>'
+          : '<button type="button" data-withdraw-code="' + escR(c.code) + '" class="text-[11.5px] font-medium text-red-600 hover:text-red-700">Withdraw</button>') + '</li>').join('');
+    }
+    $r('resumeCodesList')?.addEventListener('click', async event => {
+      const button = event.target.closest('[data-withdraw-code]');
+      if(!button) return;
+      const code = button.dataset.withdrawCode;
+      if(!await askConfirm('Withdraw code ' + code + '? A company that types it will be told it was withdrawn. Your PDF itself does not change.', {title: 'Withdraw resume code', ok: 'Withdraw', danger: true})) return;
+      try { await window.ICStudentApi.withdrawResumeCode(code); toast('Code withdrawn.', 'info'); renderCodes(); }
+      catch(error){ toast(error.message || 'Could not withdraw the code. Try again.', 'warn'); }
+    });
+    renderCodes();
+    let exporting = false;
+    $r('exportResumePdfBtn')?.addEventListener('click', async () => {
+      if(!datesValid() || exporting) return;
       const data = collect(), f = data.fields;
-      const verified = allTaskIds().flatMap(id => taskSubmissions(id).filter(s => s.name === me.name).flatMap(resumeLines));
+      if(data.custom.some(c => reservedResumeTitle(c.title))) return toast(RESERVED_TITLE_MESSAGE, 'warn');
+      let verified = allTaskIds().flatMap(id => taskSubmissions(id).filter(s => s.name === me.name).flatMap(resumeLines)), stamp = null;
+      if(me.databaseAccount){
+        // The verified lines on the PDF are the ones the server stores under this code, so a check shows the same lines.
+        exporting = true;
+        try { const made = await window.ICStudentApi.makeResumeCode(); verified = made.lines; stamp = {code: made.code, issuedOn: made.issuedOn}; }
+        catch(error){ return toast(error.message || 'Could not make a resume code. Check your connection and try again.', 'warn'); }
+        finally { exporting = false; }
+        renderCodes();
+      }
       exportStudentResumePdf('Resume_' + fileSlug(me.name || 'Student') + '.pdf', f['ed-name'] || me.name || 'Resume', [f['ed-email'], f['ed-phone']].filter(Boolean).join(' | '), [
         ['Summary', f['ed-objective']], ['Work or Related Experience', workEditor?workEditor.text(datedEntry):datedEntry(f['ed-workexp'],f,'work')],
         ['Projects', data.thesisOn ? datedEntry([f['ed-thesisTitle'], f['ed-thesisRole']].filter(Boolean).join(' - '),f,'project') : ''],
@@ -327,7 +364,7 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
       ], data.photoOn ? session()?.avatar : '', toast, data.workExperiences || [], {
         program:f['ed-educationProgram'],school:f['ed-educationSchool'],
         start:f['ed-educationStart'],end:f['ed-educationEnd']
-      });
+      }, stamp);
     });
     renderResumePreview();
   }

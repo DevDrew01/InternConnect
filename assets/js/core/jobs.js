@@ -49,14 +49,18 @@ function resumeHtml(key, name, withVerified){
       + sec('Thesis / project', r.thesisOn ? text([f['ed-thesisTitle'], f['ed-thesisRole']].filter(Boolean).join(' · ')) : '')
       + sec('Certifications', r.certsOn ? text((r.certs || []).map(c => c.filter(Boolean).join(' · ')).join('\n')) : '')
       + sec('Volunteer work', text(f['ed-volunteer'])) + sec('Awards', text(f['ed-awards']))
-      + (r.pdfData ? sec('Uploaded resume', '<button type="button" data-resume-download="' + esc(key) + '" class="text-[12.5px] font-medium text-sky-600 hover:underline">Download ' + esc(r.pdf) + '</button>') : '')
-      + (r.custom || []).map(c => sec(esc(c.title || 'Other'), text(c.text))).join('') + '</div>';
+      + (r.custom || []).map(c => sec(esc(c.title || 'Other'), text(c.text))).join('') + '</div>'
+      // The intern's own PDF is a third kind of content: never part of the self-declared or verified blocks (PLAN.md Phase 16, step 16E).
+      + (r.pdfData ? '<div class="mt-3 border-t border-slate-200 pt-3"><div class="text-[11px] font-semibold text-amber-700 bg-amber-50 inline-block px-2 py-0.5 rounded-full mb-1.5"><i class="fa-solid fa-file-pdf mr-1"></i>Uploaded file (not verified)</div>'
+          + '<div><button type="button" data-resume-download="' + esc(key) + '" class="text-[12.5px] font-medium text-sky-600 hover:underline">Download ' + esc(r.pdf) + '</button></div>'
+          + '<p class="text-[11px] text-slate-400 mt-1">The intern attached this file. Nothing in it was checked by the coordinator.</p></div>' : '');
     if(withVerified){
-        // A database application carries the bullets approved when it was sent.
-        const ver = key.startsWith('application-') ? (r.verified || []).map(line => ['', line])
+        // A database application carries the bullets approved when it was sent; one withdrawn since then says so (PLAN.md Phase 16, step 16F).
+        const gone = r.withdrawn || {};
+        const ver = key.startsWith('application-') ? (r.verified || []).map(line => [gone[line] ? 'Withdrawn on ' + formatDate(gone[line]) : '', line, !!gone[line]])
             : allTaskIds().flatMap(id => taskSubmissions(id).filter(x => x.name === name).flatMap(resumeLines).map(line => [taskInfo(id).title, line]));
-        html += '<div class="mt-3 border-t border-slate-200 pt-3"><div class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 inline-block px-2 py-0.5 rounded-full mb-2"><i class="fa-solid fa-circle-check mr-1"></i>System-generated · verified by the OJT coordinator</div>'
-          + (ver.length ? ver.map(([t, b]) => '<div class="flex justify-between gap-3 text-[12.5px] text-slate-700 py-1"><p>' + esc(b) + '</p><span class="text-[10.5px] text-slate-400 whitespace-nowrap">' + esc(t) + '</span></div>').join('') : '<p class="text-[12px] text-slate-400">No verified OJT entries.</p>') + '</div>';
+        html += '<div class="mt-3 border-t border-slate-200 pt-3"><div class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 inline-block px-2 py-0.5 rounded-full mb-2"><i class="fa-solid fa-circle-check mr-1"></i>Verified by the coordinator</div>'
+          + (ver.length ? ver.map(([t, b, withdrawn]) => '<div class="flex justify-between gap-3 text-[12.5px] py-1 ' + (withdrawn ? 'text-slate-400' : 'text-slate-700') + '"><p class="' + (withdrawn ? 'line-through' : '') + '">' + esc(b) + '</p><span class="text-[10.5px] whitespace-nowrap ' + (withdrawn ? 'font-semibold text-red-600' : 'text-slate-400') + '">' + esc(t) + '</span></div>').join('') : '<p class="text-[12px] text-slate-400">No verified OJT entries.</p>') + '</div>';
     }
     return html;
 }

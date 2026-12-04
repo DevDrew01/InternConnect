@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js https://cdn.jsdelivr.net/npm/jspdf-autotable@3.5.31/dist/jspdf.plugin.autotable.min.js https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/ https://fonts.googleapis.com; font-src 'self' https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/ https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; frame-src blob:; connect-src 'self' http://127.0.0.1:8000 http://localhost:8000 http://127.0.0.1:8001 http://localhost:8001; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title>InternConnect - Sign Up</title>
     <link rel="icon" type="image/svg+xml" href="../../assets/img/favicon.svg">
     <script src="../../assets/js/theme.js?v=20261030-partner-theme"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../../assets/css/styles.css?v=20261126-profile">
+    <link rel="stylesheet" href="../../assets/css/tailwind.css?v=20261204-checks">
 </head>
 
 <body data-role="coordinator" class="bg-slate-100 text-slate-800">
@@ -102,10 +103,10 @@
 <script src="../../assets/js/core/calendar.js?v=20261030-fast-picker"></script>
 <script src="../../assets/js/core/shell.js?v=20261126-profile"></script>
 <script src="../../assets/js/script.js"></script><script src="../../assets/js/core/date.js"></script>
-<script src="../../assets/js/core/jobs.js?v=20261201-managed"></script>
+<script src="../../assets/js/core/jobs.js?v=20261204-fixes"></script>
 <script src="../../assets/js/auth/common.js?v=20261129-noadmin"></script>
 <script src="../../assets/js/auth/signup-progress.js?v=20261128-back"></script>
-<script src="../../assets/js/core/postings-api.js?v=20261202-approval"></script>
+<script src="../../assets/js/core/postings-api.js?v=20261204-checks"></script>
 <script src="../../assets/js/auth/password-ui.js?v=20261126-signup2"></script>
 <script src="../../assets/js/auth/registration-account.js?v=20261130-open"></script>
 </body>

@@ -10,6 +10,7 @@ function renderSubmissionDetail(taskId, index){
     statusEl.textContent = sub.status;
     statusEl.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full border ' + sub.statusClass;
     document.getElementById('subDetailRaw').textContent = sub.raw;
+    if(window.ICReportChecks) window.ICReportChecks.render(document.getElementById('subDetailChecks'), taskId, sub);   // notices before approval (16D)
     const bulletBox = document.getElementById('subDetailBullet');
     if(sub.databaseReport) window.ICResumeBullets.render(bulletBox, taskId, sub);
     else{ window.ICResumeBullets.leave(); bulletBox.textContent = sub.bullet; }

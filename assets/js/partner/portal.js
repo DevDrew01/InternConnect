@@ -192,7 +192,7 @@ if(document.body.dataset.ppage) (async function(){
                       + '<td class="py-2.5 text-right"><button data-resume="' + esc(a.app.databaseApplication ? 'application-' + a.app.id : a.key) + '" data-name="' + esc(a.who.name) + '" data-verified="' + (internship ? '0' : '1') + '" class="' + btn + 'text-sky-600 bg-sky-50 hover:bg-sky-100 whitespace-nowrap">View resume</button></td></tr>').join('') + '</tbody></table></div>'
                     : '<div class="text-[12.5px] text-slate-400 border border-dashed border-slate-200 rounded-md py-6 text-center">No applicants yet. Students see this posting in their Job Matching.</div>') + '</div>'; };
             document.getElementById('pPostings').innerHTML = '<div class="flex flex-wrap items-start justify-between gap-3"><div><h1 class="text-xl font-bold text-slate-900">Job Postings</h1><p class="text-sm text-slate-500 mt-0.5">Internships and jobs from ' + esc(company) + '. Students see open postings in Job Matching.</p></div>'
-              + '<button data-post="new" class="text-[12.5px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-3.5 py-2 rounded-md"><i class="fa-solid fa-plus mr-1.5"></i>New posting</button></div>'
+              + '<div class="flex flex-wrap gap-2"><span data-resume-code-check="partner"></span><button data-post="new" class="text-[12.5px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-3.5 py-2 rounded-md"><i class="fa-solid fa-plus mr-1.5"></i>New posting</button></div></div>'
               + (posts.length ? posts.map(j => { const n = applicantsOf(j).length, closed = j.status === 'closed';
                   return '<div class="' + card + ' p-5' + (j.id === selected ? ' ring-2 ring-sky-300' : '') + '"><div class="flex flex-wrap items-start justify-between gap-3"><div><div class="font-semibold text-slate-900">' + esc(j.title) + '</div>'
                     + '<div class="text-[12px] text-slate-500 mt-0.5">' + esc(j.type) + ' · ' + esc(j.course) + ' · ' + esc(j.location) + '</div><div class="text-[11.5px] text-slate-400 mt-0.5">' + esc(j.deadline || '') + '</div></div>'
@@ -202,6 +202,7 @@ if(document.body.dataset.ppage) (async function(){
                     + '<button data-post="toggle" data-id="' + esc(j.id) + '" class="' + btn + 'text-slate-600 bg-slate-100 hover:bg-slate-200">' + (closed ? 'Reopen' : 'Close posting') + '</button></div>'
                     + (j.id === selected ? ranking(j) : '') + '</div>'; }).join('')
                 : '<div class="' + card + ' p-8 text-center text-[12.5px] text-slate-400">No postings yet. Post an internship or a job to start receiving applicants.</div>');
+            window.ICResumeCodes?.mount();
             if(sel && params.get('job')) document.querySelector('.ring-2')?.scrollIntoView({block: 'start'});
             // Score the open posting's applicants once, then redraw. The state is set synchronously, so this cannot loop.
             if(sel && !applicantScoreState.has(sel.id)) loadApplicantScores(sel).then(render);

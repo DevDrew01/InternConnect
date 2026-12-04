@@ -10,6 +10,7 @@ from partner_auth import partner
 from coordinator_auth import coordinator
 from alumni import INTERN_POSTING, ALUMNI_POSTING, is_alumni, is_internship, check_eligible
 from resume_bullets import approved_bullets
+from resume_corrections import withdrawn_lines
 from managed_partners import managed_company
 from audit import AUDIT_INSERT
 from localtime import local_date, today
@@ -22,12 +23,23 @@ def decode(value):
     return json.loads(value) if isinstance(value, str) else value
 
 
-def public_application(row):
+def public_application(row, withdrawn=None):
+    resume = decode(row['resume_snapshot'])
+    if resume is not None:
+        # The copy sent keeps its verified lines; one withdrawn since then says so (PLAN.md Phase 16, step 16F).
+        gone = (withdrawn or {}).get(row.get('student_id'), {})
+        resume['withdrawn'] = {line: gone[line] for line in resume.get('verified') or [] if line in gone}
     return dict(id=row['id'], job=row['posting_id'], title=row['title'], company=row['company'],
                 date=local_date(row['created_at']).isoformat(), status=row['status'],
                 internship=bool(row['internship']), email=row['email'], name=row['name'],
                 classCode=row['class_code'], program=row['program'], databaseApplication=True,
-                resume=decode(row['resume_snapshot']))
+                resume=resume)
+
+
+def listed(cursor):
+    rows = cursor.fetchall()
+    withdrawn = withdrawn_lines(cursor, [row['student_id'] for row in rows]) if rows else {}
+    return {'applications': [public_application(row, withdrawn) for row in rows]}
 
 
 class Apply(BaseModel):
@@ -75,7 +87,7 @@ def mine(account=Depends(student)):
     with database() as connection:
         cursor = connection.cursor(dictionary=True)
         cursor.execute(QUERY + 'WHERE a.student_id=%s ORDER BY a.created_at,a.id', (account['id'],))
-        return {'applications': [public_application(row) for row in cursor.fetchall()]}
+        return listed(cursor)
 
 
 @router.get('/api/partner/applications')
@@ -83,7 +95,7 @@ def company_applications(account=Depends(partner)):
     with database() as connection:
         cursor = connection.cursor(dictionary=True)
         cursor.execute(QUERY + 'WHERE a.company_id=%s ORDER BY a.created_at,a.id', (account['company_id'],))
-        return {'applications': [public_application(row) for row in cursor.fetchall()]}
+        return listed(cursor)
 
 
 @router.get('/api/coordinator/applications')
@@ -91,7 +103,7 @@ def batch_applications(account=Depends(coordinator)):
     with database() as connection:
         cursor = connection.cursor(dictionary=True)
         cursor.execute(QUERY + 'JOIN coordinator_batches o ON o.class_code=s.class_code WHERE o.coordinator_id=%s ORDER BY a.created_at,a.id', (account['id'],))
-        return {'applications': [public_application(row) for row in cursor.fetchall()]}
+        return listed(cursor)
 
 
 class Status(BaseModel):

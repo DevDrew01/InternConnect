@@ -1,6 +1,6 @@
 """Coordinator identities and ownership of batches and student join requests."""
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from session_cookies import session_token, clear_session
 from pydantic import BaseModel, Field, field_validator
 import mysql.connector
 from db import database
@@ -10,7 +10,6 @@ from localtime import local_date
 from student_resume import Photo
 
 router = APIRouter()
-bearer = HTTPBearer()
 COORDINATOR_QUERY = ('SELECT a.*,o.class_code FROM coordinator_accounts a '
                      'LEFT JOIN coordinator_batches o ON o.coordinator_id=a.id ')
 
@@ -84,10 +83,10 @@ class BatchUpdate(BaseModel):
         return value if value is None else plain_text(value)
 
 
-def coordinator(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+def coordinator(token: str = Depends(session_token('coordinator'))):
     with database() as connection:
         cursor = connection.cursor(dictionary=True)
-        cursor.execute('SELECT a.* FROM coordinator_accounts a JOIN coordinator_sessions s ON s.account_id=a.id WHERE s.token_hash=%s AND s.expires_at>UTC_TIMESTAMP()', (token_hash(credentials.credentials),))
+        cursor.execute('SELECT a.* FROM coordinator_accounts a JOIN coordinator_sessions s ON s.account_id=a.id WHERE s.token_hash=%s AND s.expires_at>UTC_TIMESTAMP()', (token_hash(token),))
         account = cursor.fetchone()
     if not account:
         raise HTTPException(401, 'Your session expired. Sign in again.')
@@ -143,9 +142,10 @@ def save_photo(body: Photo, account=Depends(coordinator)):
 
 
 @router.delete('/api/auth/coordinator/session')
-def logout(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+def logout(response: Response, request: Request, token: str = Depends(session_token('coordinator'))):
     with database() as connection:
-        connection.cursor().execute('DELETE FROM coordinator_sessions WHERE token_hash=%s', (token_hash(credentials.credentials),))
+        connection.cursor().execute('DELETE FROM coordinator_sessions WHERE token_hash=%s', (token_hash(token),))
+    clear_session(response, 'coordinator', request)
     return {'ok': True}
 
 

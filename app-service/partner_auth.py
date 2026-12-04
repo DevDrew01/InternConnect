@@ -1,6 +1,6 @@
 """Partner registration and batch-owned approval; legacy provisioned accounts stay active."""
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from session_cookies import session_token
 from pydantic import Field, field_validator
 import mysql.connector
 from db import database
@@ -30,10 +30,10 @@ def public_partner(row):
                 theme=row.get('theme') or 'sky', sharedPostings=True, databaseAccount=True)
 
 
-def partner(credentials: HTTPAuthorizationCredentials = Depends(HTTPBearer())):
+def partner(token: str = Depends(session_token('partnercompany'))):
     with database() as connection:
         cursor = connection.cursor(dictionary=True)
-        cursor.execute(PARTNER_QUERY + 'JOIN posting_sessions s ON s.account_id=a.id WHERE s.token_hash=%s AND s.expires_at>UTC_TIMESTAMP()', (token_hash(credentials.credentials),))
+        cursor.execute(PARTNER_QUERY + 'JOIN posting_sessions s ON s.account_id=a.id WHERE s.token_hash=%s AND s.expires_at>UTC_TIMESTAMP()', (token_hash(token),))
         account = cursor.fetchone()
     if not account:
         raise HTTPException(401, 'Your session expired. Sign in again.')

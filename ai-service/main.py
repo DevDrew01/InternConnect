@@ -13,7 +13,7 @@ from onet_import import TABLE_COLUMNS
 from onet_occupations import OccupationCatalog
 from onet_skills import ONET_DATA_DIR
 from careers import profile_text, rank_careers
-from resume_drafting import METHOD as DRAFT_METHOD, build_skill_index, draft_bullets
+from resume_drafting import METHOD as DRAFT_METHOD, build_skill_index, new_skills, review_report
 
 
 MODEL_NAME = 'sentence-transformers/all-MiniLM-L6-v2'
@@ -180,7 +180,17 @@ def draft_resume(request: ReportRequest) -> dict:
     """Draft resume bullets from one approved report. Rule-based: no language model and nothing invented."""
     catalog = get_onet_skill_catalog()
     return {'method': DRAFT_METHOD, 'onet_version': '31.0', 'skills_available': bool(catalog),
-            'bullets': draft_bullets(request.report, get_skill_index())}
+            **review_report(request.report, get_skill_index())}
+
+
+class EditRequest(ReportRequest):
+    text: str = Field(min_length=1, max_length=500)
+
+
+@app.post('/api/resume/new-skills')
+def edited_skills(request: EditRequest) -> dict:
+    """The skills an edited bullet names that its report does not."""
+    return {'skills_available': bool(get_onet_skill_catalog()), 'skills': new_skills(request.text, request.report, get_skill_index())}
 
 
 @app.get('/health')

@@ -63,6 +63,12 @@ def feed(role,account):
                 day=row['work_date'].isoformat()
                 add('attendance:'+day+':'+row['review'],'Attendance reviewed' if row['review'] else 'Attendance needs attention',
                     day+': '+(row['review'] or row['status'])+'.','attendance','day-log.html?date='+day,row['clock_out'])
+            # Answers to the intern's resume correction requests (PLAN.md Phase 16, step 16F).
+            cursor.execute("SELECT id,task_id,status,decided_at FROM resume_correction_requests WHERE student_id=%s AND status<>'Open' AND decided_at>UTC_TIMESTAMP()-INTERVAL 30 DAY ORDER BY decided_at DESC LIMIT 100",(account['id'],))
+            for row in cursor.fetchall():
+                add('correction:'+str(row['id'])+':'+row['status'],'Correction request answered',
+                    'Your coordinator made the change you asked for.' if row['status']=='Done' else 'Your coordinator answered your correction request.',
+                    'classwork','task-detail.html?task='+row['task_id'],row['decided_at'])
         elif role=='coordinator':
             cursor.execute("SELECT r.task_id,r.student_id,r.version,r.submitted_at,s.name,s.class_code FROM narrative_reports r JOIN student_accounts s ON s.id=r.student_id JOIN coordinator_batches o ON o.class_code=s.class_code WHERE o.coordinator_id=%s AND r.status='Pending Review' ORDER BY r.submitted_at DESC LIMIT 100",(account['id'],))
             for row in cursor.fetchall():
@@ -90,6 +96,11 @@ def feed(role,account):
                            "OR (r.requested_by_role='coordinator' AND r.requested_by_id=%s AND r.state IN ('approved','declined','used') AND r.decided_at>UTC_TIMESTAMP()-INTERVAL 30 DAY)) ORDER BY r.id DESC LIMIT 100",(account['id'],account['id']))
             for row in cursor.fetchall():
                 request_notice(add,row,'coordinator','partners','directory.html')
+            cursor.execute("SELECT q.id,q.task_id,q.created_at,s.name,s.class_code FROM resume_correction_requests q JOIN student_accounts s ON s.id=q.student_id "
+                           "JOIN coordinator_batches o ON o.class_code=s.class_code WHERE o.coordinator_id=%s AND q.status='Open' ORDER BY q.created_at DESC LIMIT 100",(account['id'],))
+            for row in cursor.fetchall():
+                add('correction-request:'+str(row['id']),'Resume correction request',row['name']+' asked for a change to their resume bullets.',
+                    'classwork','task-detail.html?task='+row['task_id'],row['created_at'],row['class_code'])
             expiring=agreement_alerts(cursor,OWNED_BATCH,(account['id'],))
             for alert in expiring:
                 add(alert['identity'],alert['title'],alert['message'],'partners','directory.html',alert['at'],alert['classCode'])

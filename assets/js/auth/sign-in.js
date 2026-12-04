@@ -67,7 +67,9 @@ on('loginSubmitBtn', 'click', async () => {
             if(!tokenKey || !result.token) throw new Error('Invalid sign-in response.');
             limits.reset(role, email);
             ['ic_student_token','ic_coordinator_token','ic_postings_token'].forEach(key => sessionStorage.removeItem(key));
-            sessionStorage.setItem(tokenKey, result.token);
+            // The session itself is an HttpOnly cookie the API set; page scripts never hold the token.
+            // This entry only marks that this tab signed in as this role (the pages check it before calling the API).
+            sessionStorage.setItem(tokenKey, 'cookie');
             startSession(result.user);
             loginNavigating = true;
         }catch(error){

@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js https://cdn.jsdelivr.net/npm/jspdf-autotable@3.5.31/dist/jspdf.plugin.autotable.min.js https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/ https://fonts.googleapis.com; font-src 'self' https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/ https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; frame-src blob:; connect-src 'self' http://127.0.0.1:8000 http://localhost:8000 http://127.0.0.1:8001 http://localhost:8001; object-src 'none'; base-uri 'self'; form-action 'self'">
     <link rel="stylesheet" href="../../assets/css/styles.css?v=20261126-profile">
     <script src="../../assets/js/theme.js?v=20261030-partner-theme"></script>
     <title>Resume Builder — InternConnect</title>
     <link rel="icon" type="image/svg+xml" href="../../assets/img/favicon.svg">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  </head>
+      <link rel="stylesheet" href="../../assets/css/tailwind.css?v=20261204-checks">
+</head>
   <body class="bg-slate-100 text-slate-800" data-role="student" data-page="resume">
     <div class="flex min-h-screen">
       <button id="mobileToggle" class="lg:hidden fixed top-3 left-3 z-50 bg-slate-900 text-white w-9 h-9 rounded-md flex items-center justify-center shadow-lg"><i class="fa-solid fa-bars"></i></button>
@@ -102,6 +103,11 @@
                 <button id="exportResumePdfBtn" class="text-[12.5px] font-semibold text-white bg-slate-900 hover:bg-slate-800 px-4 py-2.5 rounded-md transition"><i class="fa-solid fa-file-arrow-down mr-1.5"></i>Export PDF</button>
               </div>
             </div>
+            <details id="resumeCodes" class="hidden bg-white rounded-lg border border-slate-200 px-4 py-3">
+              <summary class="cursor-pointer text-[12.5px] font-semibold text-slate-700"><i class="fa-solid fa-shield-halved text-emerald-600 mr-1.5"></i>Codes on your exported PDFs (<span id="resumeCodesCount">0</span> active)</summary>
+              <p class="text-[11.5px] text-slate-500 mt-2">Each PDF you export gets its own code at the bottom of the page. A partner company types it in InternConnect to see the lines your coordinator verified. Withdraw a code you no longer want used.</p>
+              <ul id="resumeCodesList" class="mt-1 divide-y divide-slate-100"></ul>
+            </details>
             <div class="flex items-center gap-1.5 bg-white rounded-lg border border-slate-200 p-1 w-fit">
               <button class="resume-subtab-btn active text-[12.5px] font-semibold px-3.5 py-1.5 rounded-md transition" data-resumetab="resume-preview">Preview</button>
               <button class="resume-subtab-btn text-[12.5px] font-semibold px-3.5 py-1.5 rounded-md transition" data-resumetab="resume-edit">Edit Profile &amp; Skills</button>
@@ -265,7 +271,7 @@
                 <div>
                   <label class="text-[13px] font-semibold text-slate-700 block mb-1">Soft Skills</label>
                   <div class="flex flex-wrap gap-1.5 border border-slate-300 rounded-md p-2 focus-within:ring-2 focus-within:ring-sky-400" id="softTagBox">
-                    <span class="tag-chip soft">Communication <button onclick="this.parentElement.remove()"><i class="fa-solid fa-xmark"></i></button></span>
+                    <span class="tag-chip soft">Communication <button type="button" data-remove-chip aria-label="Remove skill"><i class="fa-solid fa-xmark"></i></button></span>
                     <input class="flex-1 min-w-[220px] text-[12.5px] outline-none px-1 py-1" id="softTagInput" placeholder="Type a skill, press Enter" type="text"/>
                   </div>
                   <p class="text-[10.5px] text-slate-400 mt-1">Optional. Add as many relevant soft skills as needed.</p>
@@ -276,9 +282,9 @@
                 <div>
                   <label class="text-[13px] font-semibold text-slate-700 block mb-1">Hard Skills</label>
                   <div class="flex flex-wrap gap-1.5 border border-slate-300 rounded-md p-2 focus-within:ring-2 focus-within:ring-sky-400" id="techTagBox">
-                    <span class="tag-chip">Python <button onclick="this.parentElement.remove()"><i class="fa-solid fa-xmark"></i></button></span>
-                    <span class="tag-chip">SQL <button onclick="this.parentElement.remove()"><i class="fa-solid fa-xmark"></i></button></span>
-                    <span class="tag-chip">Canva <button onclick="this.parentElement.remove()"><i class="fa-solid fa-xmark"></i></button></span>
+                    <span class="tag-chip">Python <button type="button" data-remove-chip aria-label="Remove skill"><i class="fa-solid fa-xmark"></i></button></span>
+                    <span class="tag-chip">SQL <button type="button" data-remove-chip aria-label="Remove skill"><i class="fa-solid fa-xmark"></i></button></span>
+                    <span class="tag-chip">Canva <button type="button" data-remove-chip aria-label="Remove skill"><i class="fa-solid fa-xmark"></i></button></span>
                     <input class="flex-1 min-w-[220px] text-[12.5px] outline-none px-1 py-1" id="techTagInput" placeholder="Type a skill, press Enter" type="text"/>
                   </div>
                   <p class="text-[10.5px] text-slate-400 mt-1">Min 1 required, Max 15 tags. Any field counts, not just technical.</p>
@@ -375,7 +381,7 @@
     </div>
 
     <div id="toastContainer"></div>
-    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
 <script src="../../assets/js/core/dialogs.js"></script>
 <script src="../../assets/js/core/discard-guard.js"></script>
 <script src="../../assets/js/core/navigation.js?v=20261129-noadmin"></script>
@@ -392,25 +398,26 @@
 <script src="../../assets/js/core/calendar.js?v=20261030-fast-picker"></script>
 <script src="../../assets/js/core/shell.js?v=20261126-profile"></script>
 <script src="../../assets/js/script.js"></script><script src="../../assets/js/core/date.js"></script>
-<script src="../../assets/js/core/jobs.js?v=20261201-managed"></script>
+<script src="../../assets/js/core/jobs.js?v=20261204-fixes"></script>
     <script src="../../assets/js/export-logo-transparent.js"></script><script src="../../assets/js/export-logo-layout.js"></script><script src="../../assets/js/core/export-layout.js"></script>
 <script src="../../assets/js/student/runtime.js"></script>
 <script src="../../assets/js/student/attendance.js?v=20261126-profile"></script>
-<script src="../../assets/js/student/task-records.js?v=20261130-bullets"></script>
+<script src="../../assets/js/student/task-records.js?v=20261204-fixes"></script>
 <script src="../../assets/js/student/document-viewer.js?v=20261030"></script>
 <script src="../../assets/js/student/internship-overview.js?v=20261202-toast"></script>
 <script src="../../assets/js/student/day-log.js?v=20261126-profile"></script>
 <script src="../../assets/js/student/notifications.js?v=20261130-bullets"></script>
 <script src="../../assets/js/student/account.js"></script>
-<script src="../../assets/js/core/postings-api.js?v=20261202-approval"></script>
+<script src="../../assets/js/core/postings-api.js?v=20261204-checks"></script>
 <script src="../../assets/js/core/shared-letters.js?v=20261202-approval"></script>
 <script src="../../assets/js/core/notifications.js?v=20261130-moa"></script>
 <script src="../../assets/js/student/common.js?v=20261130-stages"></script>
 <script src="../../assets/js/student/session.js"></script>
 <script src="../../assets/js/student/ui.js"></script>
 <script src="../../assets/js/student/profile.js"></script>
-<script src="../../assets/js/student/export.js?v=20261030-aligned-skills"></script>
+<script src="../../assets/js/student/export.js?v=20261203-codes"></script>
 <script src="../../assets/js/student/resume-work.js?v=20261030-aligned-skills"></script>
-<script src="../../assets/js/student/resume.js?v=20261130-bullets"></script>
+<script src="../../assets/js/core/resume-codes.js?v=20261203-codes"></script>
+<script src="../../assets/js/student/resume.js?v=20261203-codes"></script>
   </body>
 </html>

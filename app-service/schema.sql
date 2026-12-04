@@ -136,9 +136,38 @@ CREATE TABLE IF NOT EXISTS resume_bullets (
  FOREIGN KEY(task_id,student_id,report_version) REFERENCES resume_drafts(task_id,student_id,report_version),
  FOREIGN KEY(decided_by) REFERENCES coordinator_accounts(id)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_skipped (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, task_id VARCHAR(64) NOT NULL, student_id BIGINT NOT NULL,
+ report_version INT NOT NULL, position INT NOT NULL, source_text TEXT NOT NULL, reason VARCHAR(30) NOT NULL,
+ skills JSON NOT NULL, bullet_id BIGINT NULL, created_at DATETIME NOT NULL,
+ UNIQUE KEY(task_id,student_id,report_version,position),
+ FOREIGN KEY(task_id,student_id,report_version) REFERENCES resume_drafts(task_id,student_id,report_version),
+ FOREIGN KEY(bullet_id) REFERENCES resume_bullets(id)
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS resume_bullet_seals (
  bullet_id BIGINT PRIMARY KEY, student_id BIGINT NOT NULL, task_id VARCHAR(64) NOT NULL,
  content_hash CHAR(64) NOT NULL, sealed_at DATETIME NOT NULL, INDEX seal_student (student_id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_bullet_checks (
+ bullet_id BIGINT PRIMARY KEY, warnings JSON NOT NULL, checked JSON NOT NULL, reason VARCHAR(300) NOT NULL
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_bullet_corrections (
+ bullet_id BIGINT PRIMARY KEY, action VARCHAR(10) NOT NULL, new_bullet_id BIGINT NULL, reason VARCHAR(300) NOT NULL,
+ decided_by BIGINT NOT NULL, decided_at DATETIME NOT NULL, request_id BIGINT NULL, content_hash CHAR(64) NULL,
+ UNIQUE KEY(new_bullet_id), FOREIGN KEY(bullet_id) REFERENCES resume_bullets(id),
+ FOREIGN KEY(new_bullet_id) REFERENCES resume_bullets(id), FOREIGN KEY(decided_by) REFERENCES coordinator_accounts(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_correction_requests (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, student_id BIGINT NOT NULL, task_id VARCHAR(64) NOT NULL, bullet_id BIGINT NULL,
+ skipped_id BIGINT NULL, message VARCHAR(500) NOT NULL, status VARCHAR(10) NOT NULL DEFAULT 'Open', open_key VARCHAR(30) NULL,
+ answer VARCHAR(300) NOT NULL DEFAULT '', created_at DATETIME NOT NULL, decided_by BIGINT NULL, decided_at DATETIME NULL,
+ UNIQUE KEY(open_key), INDEX request_student (student_id,created_at), FOREIGN KEY(student_id) REFERENCES student_accounts(id),
+ FOREIGN KEY(bullet_id) REFERENCES resume_bullets(id), FOREIGN KEY(skipped_id) REFERENCES resume_skipped(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_codes (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, code CHAR(12) NOT NULL, student_id BIGINT NOT NULL, bullet_lines JSON NOT NULL,
+ created_at DATETIME NOT NULL, withdrawn_at DATETIME NULL, UNIQUE KEY(code), INDEX code_student (student_id,created_at),
+ FOREIGN KEY(student_id) REFERENCES student_accounts(id)
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS vault_verifications (
  letter_id BIGINT NOT NULL, version INT NOT NULL, verified_by BIGINT NOT NULL, verified_at DATETIME NOT NULL,

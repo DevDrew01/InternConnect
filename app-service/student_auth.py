@@ -4,8 +4,8 @@ import os
 import re
 import threading
 import time
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from session_cookies import session_token, clear_session
 from pydantic import BaseModel, Field, field_validator
 import mysql.connector
 from db import database
@@ -13,7 +13,6 @@ from security import hash_password, token_hash
 
 router = APIRouter(prefix='/api/auth/student')
 lookup_router = APIRouter()
-bearer = HTTPBearer()
 STUDENT_QUERY = ('SELECT a.*,b.program,b.school,b.theme,b.status AS batch_status,al.state AS alumni_state,al.graduation_year '
                  'FROM student_accounts a JOIN student_batches b ON b.code=a.class_code '
                  'LEFT JOIN student_alumni al ON al.student_id=a.id ')
@@ -220,10 +219,10 @@ def register(body: StudentRegistration):
     return {'message': 'Account created. Your class membership is waiting for approval.', 'status': 'pending'}
 
 
-def student(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+def student(token: str = Depends(session_token('student'))):
     with database() as connection:
         cursor = connection.cursor(dictionary=True)
-        cursor.execute(STUDENT_QUERY + 'JOIN student_sessions s ON s.account_id=a.id WHERE s.token_hash=%s AND s.expires_at>UTC_TIMESTAMP()', (token_hash(credentials.credentials),))
+        cursor.execute(STUDENT_QUERY + 'JOIN student_sessions s ON s.account_id=a.id WHERE s.token_hash=%s AND s.expires_at>UTC_TIMESTAMP()', (token_hash(token),))
         account = cursor.fetchone()
     if not account:
         raise HTTPException(401, 'Your session expired. Sign in again.')
@@ -244,7 +243,8 @@ def me(account=Depends(student)):
 
 
 @router.delete('/session')
-def logout(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+def logout(response: Response, request: Request, token: str = Depends(session_token('student'))):
     with database() as connection:
-        connection.cursor().execute('DELETE FROM student_sessions WHERE token_hash=%s', (token_hash(credentials.credentials),))
+        connection.cursor().execute('DELETE FROM student_sessions WHERE token_hash=%s', (token_hash(token),))
+    clear_session(response, 'student', request)
     return {'ok': True}

@@ -49,7 +49,65 @@ function initStudentTaskRecords(me, mine, myTasks, mySub){
                 + (g ? '<div class="mt-1">Grade: ' + g.score + ' / ' + t.maxPoints + (g.feedback && g.feedback !== sub.feedback ? ' · ' + esc(g.feedback) : '') + '</div>' : '')
                 + resumeLines(sub).map(line => '<div class="mt-1">Added to your Verified Resume: “' + esc(line) + '”</div>').join('')
                 + (sub.databaseReport && sub.status === 'Verified' && !resumeLines(sub).length ? '<div class="mt-1">Resume bullets appear here after your coordinator approves them.</div>' : '') + '</div>');
+            renderMyBullets();
         };
+
+        // The intern's bullets and left-out sentences of this report, with correction requests (PLAN.md Phase 16, step 16F).
+        const CHIP = {Approved: ['On your verified resume', 'text-emerald-700 bg-emerald-50 border-emerald-200'], 'Not added': ['Not added', 'text-red-600 bg-red-50 border-red-200'],
+            Waiting: ['Waiting for your coordinator', 'text-amber-700 bg-amber-50 border-amber-200'], Withdrawn: ['Withdrawn', 'text-slate-600 bg-slate-100 border-slate-200'],
+            Replaced: ['Replaced', 'text-slate-600 bg-slate-100 border-slate-200'], Reopened: ['Reopened', 'text-slate-600 bg-slate-100 border-slate-200'],
+            'Kept off': ['Kept off your resume', 'text-red-600 bg-red-50 border-red-200']};
+        let bulletsShown = 0;   // only the latest answer is drawn
+        async function renderMyBullets(){
+            const turn = ++bulletsShown, sub = mySub(t.id);
+            document.getElementById('myBullets')?.remove();
+            if(!t.databaseTask || !sub.databaseReport || sub.status !== 'Verified') return;
+            let data;
+            try{ data = await window.ICStudentApi.resumeBullets(t.id); }catch(error){ return; }
+            const anchor = document.getElementById('mySubStatus');
+            if(turn !== bulletsShown || !anchor || (!data.bullets.length && !data.sentences.length && !data.requests.length)) return;
+            const ask = (kind, id) => '<button type="button" data-ask="' + kind + ':' + Number(id) + '" class="text-[11.5px] font-semibold text-sky-600 hover:underline whitespace-nowrap">Ask for a correction</button>';
+            const waiting = '<span class="text-[11px] text-slate-500 whitespace-nowrap">Correction asked</span>';
+            const row = (text, side, chip) => '<li class="py-2"><div class="flex items-start justify-between gap-3"><p class="text-[12.5px] text-slate-700 break-words">' + esc(text) + '</p>'
+                + '<div class="flex flex-col items-end gap-1 flex-shrink-0">' + (chip || '') + side + '</div></div><div data-ask-form></div></li>';
+            const chip = b => { const [label, cls] = CHIP[b.status] || [b.status, 'text-slate-600 bg-slate-100 border-slate-200'];
+                return '<span class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full border ' + cls + '">' + esc(label + (b.correctedOn ? ' ' + formatDate(b.correctedOn) : '')) + '</span>'; };
+            const answered = data.requests.filter(q => q.status !== 'Open');
+            anchor.insertAdjacentHTML('afterend', '<div id="myBullets" class="mt-3 border border-slate-200 rounded-lg p-3 bg-white">'
+                + '<div class="text-[12.5px] font-semibold text-slate-800">Resume bullets from this report</div>'
+                + '<p class="text-[11px] text-slate-500 mt-0.5">If a bullet is wrong, or a part of your report is missing, ask your coordinator. They decide, and every change is recorded.</p>'
+                + (data.bullets.length ? '<ul class="divide-y divide-slate-100 mt-1">' + data.bullets.map(b => row(b.text, b.canAsk ? ask('bullet', b.id) : b.asked ? waiting : '', chip(b))).join('') + '</ul>' : '')
+                + (data.sentences.length ? '<div class="text-[11.5px] font-semibold text-slate-600 mt-2">Not made into bullets</div><ul class="divide-y divide-slate-100">'
+                    + data.sentences.map(s => row(s.text, s.canAsk ? ask('sentence', s.id) : waiting)).join('') + '</ul>' : '')
+                + (answered.length ? '<div class="text-[11.5px] font-semibold text-slate-600 mt-2">Answers to your requests</div><ul class="space-y-1.5 mt-1">'
+                    + answered.map(q => '<li class="text-[12px] text-slate-600 break-words">“' + esc(q.message) + '” · <strong>' + (q.status === 'Done' ? 'Changed' : 'Declined') + '</strong>'
+                        + (q.answeredOn ? ' ' + esc(formatDate(q.answeredOn)) : '') + (q.answer ? ': ' + esc(q.answer) : '') + '</li>').join('') + '</ul>' : '')
+                + '</div>');
+            document.querySelectorAll('#myBullets [data-ask]').forEach(button => button.addEventListener('click', () => {
+                const place = button.closest('li').querySelector('[data-ask-form]');
+                if(place.innerHTML){ place.innerHTML = ''; return; }
+                place.innerHTML = '<div class="mt-2 space-y-2"><textarea data-message rows="2" maxlength="500" aria-label="What should change?" placeholder="What should change, and why? (10 characters or more)" class="w-full border border-slate-300 rounded-md px-3 py-2 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-sky-400"></textarea>'
+                    + '<div class="flex gap-2"><button type="button" data-send class="text-[12px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-3 py-1.5 rounded-md transition">Send request</button>'
+                    + '<button type="button" data-cancel class="text-[12px] font-semibold text-slate-600 hover:underline px-2">Cancel</button></div></div>';
+                const message = place.querySelector('[data-message]'), send = place.querySelector('[data-send]');
+                message.focus();
+                place.querySelector('[data-cancel]').addEventListener('click', () => { place.innerHTML = ''; });
+                send.addEventListener('click', async () => {
+                    const text = message.value.trim();
+                    if(text.length < 10){ message.focus(); return showToast('Write what should change, at least 10 characters.', 'warn'); }
+                    const [kind, id] = button.dataset.ask.split(':');
+                    send.disabled = true;
+                    try{
+                        await window.ICStudentApi.askCorrection(kind === 'bullet' ? {bulletId: Number(id), message: text} : {skippedId: Number(id), message: text});
+                        showToast('Request sent to your coordinator.', 'success');
+                        renderMyBullets();
+                    }catch(error){
+                        showToast(error.message || 'Could not send the request.', 'warn');
+                        send.disabled = false;
+                    }
+                });
+            }));
+        }
         renderMySub();
         btn.addEventListener('click', async () => {
             if(btn.disabled) return;

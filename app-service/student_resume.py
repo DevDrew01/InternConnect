@@ -2,6 +2,7 @@
 import base64
 import json
 import re
+import unicodedata
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator, model_validator
 from db import database
@@ -14,9 +15,34 @@ FIELDS = {'ed-name', 'ed-phone', 'ed-email', 'ed-objective', 'ed-workexp',
 FIELDS.update('ed-'+prefix+kind for prefix in ('work','education','project') for kind in ('Start','End'))
 
 
+# Look-alike letters and digits read as the letter they imitate, so "V3rif1ed" or a Cyrillic "е" cannot pass.
+LOOK_ALIKES = str.maketrans({'0': 'o', '1': 'i', '!': 'i', '|': 'i', 'l': 'i', '3': 'e', '4': 'a', '@': 'a', '5': 's', '$': 's', '7': 't', '+': 't',
+                             'а': 'a', 'е': 'e', 'ё': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x',
+                             'і': 'i', 'ї': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'һ': 'h', 'н': 'h', 'т': 't',
+                             'к': 'k', 'м': 'm', 'в': 'b', 'и': 'n', 'ν': 'v', 'ο': 'o', 'ι': 'i', 'ε': 'e',
+                             'τ': 't', 'κ': 'k', 'ρ': 'p', 'α': 'a', 'η': 'n', 'ѵ': 'v'})
+RESERVED_MESSAGE = ('A section title cannot say "verified", "InternConnect" or "coordinator approved". '
+                    "Only the system's own section uses those words.")
+
+
+def reserved_title(title):
+    """Whether a self-declared section title could pass for content the system verified (PLAN.md Phase 16, step 16E)."""
+    text = unicodedata.normalize('NFKD', unicodedata.normalize('NFKC', str(title or '')).casefold())
+    text = ''.join(char for char in text if not unicodedata.combining(char)).translate(LOOK_ALIKES)
+    letters = re.sub(r'[^a-z]', '', text)
+    return 'verif' in letters or 'internconnect' in letters or ('coordinator' in letters and 'approv' in letters)
+
+
 class CustomSection(BaseModel):
     title: str = Field(max_length=200)
     text: str = Field(max_length=10000)
+
+    @field_validator('title')
+    @classmethod
+    def not_reserved(cls, value):
+        if reserved_title(value):
+            raise ValueError(RESERVED_MESSAGE)
+        return value
 
 
 class WorkExperience(BaseModel):

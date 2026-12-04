@@ -2,12 +2,12 @@
   'use strict';
   const base = String(root.IC_APP_API_BASE || (location.protocol === 'https:' ? '/app-api' : 'http://' + (location.hostname || '127.0.0.1') + ':8001')).replace(/\/$/, '');
   async function request(path, options = {}){
+    // studentAuth / coordinatorAuth are no longer needed: each role's session is its own HttpOnly cookie, sent with every call.
     const {studentAuth, coordinatorAuth, ...fetchOptions} = options;
-    const token = sessionStorage.getItem(coordinatorAuth ? 'ic_coordinator_token' : studentAuth ? 'ic_student_token' : 'ic_postings_token');
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 7000);
     try{
-      const response = await fetch(base + path, {...fetchOptions, signal: controller.signal,
-        headers: {'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {}), ...options.headers}});
+      const response = await fetch(base + path, {...fetchOptions, signal: controller.signal, credentials: 'include',
+        headers: {'Content-Type': 'application/json', ...options.headers}});
       const body = await response.json();
       if(!response.ok){
         const detail = Array.isArray(body.detail) ? body.detail.map(item => item.msg).join(' ') : body.detail;
@@ -26,6 +26,7 @@
   };
   root.ICPostingApi = {
     me: () => request('/api/partner/me'),
+    checkResumeCode: code => request('/api/partner/resume-codes/check', {method:'POST', body:JSON.stringify({code})}),
     savePhoto: avatar => request('/api/partner/profile/photo', {method: 'PUT', body: JSON.stringify({avatar})}),
     attendance: () => request('/api/partner/attendance'),
     agreements: () => request('/api/partner/agreements'),
@@ -57,6 +58,11 @@
     register: data => request('/api/auth/student/register', {method: 'POST', body: JSON.stringify(data), studentAuth: true}),
     login: (email, password) => request('/api/auth/student/login', {method: 'POST', body: JSON.stringify({email, password}), studentAuth: true}),
     me: () => request('/api/auth/student/me', {studentAuth: true}),
+    makeResumeCode: () => request('/api/student/resume-codes', {method:'POST'}),
+    resumeCodes: () => request('/api/student/resume-codes'),
+    withdrawResumeCode: code => request('/api/student/resume-codes/withdraw', {method:'POST', body:JSON.stringify({code})}),
+    resumeBullets: taskId => request('/api/student/resume-bullets?task_id='+encodeURIComponent(taskId), {studentAuth:true}),
+    askCorrection: data => request('/api/student/resume-corrections', {method:'POST', body:JSON.stringify(data), studentAuth:true}),
     saveResume: data => request('/api/student/resume', {method: 'PUT', body: JSON.stringify(data), studentAuth: true}),
     savePhoto: avatar => request('/api/student/profile/photo', {method: 'PUT', body: JSON.stringify({avatar}), studentAuth: true}),
     logout: async () => { try { await request('/api/auth/student/session', {method: 'DELETE', studentAuth: true}); } finally { sessionStorage.removeItem('ic_student_token'); } }
@@ -97,7 +103,13 @@
     savePhoto: avatar => coordinatorRequest('/api/coordinator/profile/photo', {method: 'PUT', body: JSON.stringify({avatar})}),
     reports: () => coordinatorRequest('/api/coordinator/reports'),
     resumeBullets: id => coordinatorRequest('/api/coordinator/resume-bullets?task_id='+encodeURIComponent(id)),
+    useSkippedSentence: id => coordinatorRequest('/api/coordinator/resume-skipped/'+encodeURIComponent(id)+'/bullet', {method:'POST'}),
+    checkResumeCode: code => coordinatorRequest('/api/coordinator/resume-codes/check', {method:'POST', body:JSON.stringify({code})}),
+    reportChecks: (taskId,email) => coordinatorRequest('/api/coordinator/tasks/'+encodeURIComponent(taskId)+'/report-checks?email='+encodeURIComponent(email)),
+    checkBullet: (id,text) => coordinatorRequest('/api/coordinator/resume-bullets/'+encodeURIComponent(id)+'/check', {method:'POST', body:JSON.stringify({text})}),
     decideBullet: (id,data) => coordinatorRequest('/api/coordinator/resume-bullets/'+encodeURIComponent(id), {method:'PUT',body:JSON.stringify(data)}),
+    correctBullet: (id,action,data) => coordinatorRequest('/api/coordinator/resume-bullets/'+encodeURIComponent(id)+'/'+encodeURIComponent(action), {method:'POST',body:JSON.stringify(data)}),
+    declineCorrection: (id,answer) => coordinatorRequest('/api/coordinator/resume-corrections/'+encodeURIComponent(id)+'/decline', {method:'POST',body:JSON.stringify({answer})}),
     reviewReport: (id,data) => coordinatorRequest('/api/coordinator/tasks/'+encodeURIComponent(id)+'/report', {method:'PUT',body:JSON.stringify(data)}),
     tasks: () => coordinatorRequest('/api/coordinator/tasks'),
     saveTask: (data,id) => coordinatorRequest('/api/coordinator/tasks'+(id?'/'+encodeURIComponent(id):''), {method:id?'PUT':'POST',body:JSON.stringify(data)}),

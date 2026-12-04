@@ -73,14 +73,15 @@ def main():
         print('Batch is registered. Existing batch settings are preserved.')
         return
     if args.command == 'verify-resume':
-        from resume_seals import all_students, check
+        from resume_seals import FINE, all_students, check
         with database() as connection:
             cursor = connection.cursor(dictionary=True)
             results = check(cursor, all_students(cursor))
-        problems = [item for item in results if item['state'] != 'intact']
+        problems = [item for item in results if item['state'] not in FINE]
         for item in problems:
             print(f"PROBLEM bullet #{item['bulletId']} (student id {item['studentId']}, task {item['taskId']}): {item['state']}")
-        print(f'Checked {len(results)} approved resume bullet(s): {len(results) - len(problems)} intact, {len(problems)} with a problem.')
+        withdrawn = sum(item['state'] == 'withdrawn' for item in results)
+        print(f'Checked {len(results)} approved resume bullet(s): {len(results) - len(problems) - withdrawn} intact, {len(problems)} with a problem, {withdrawn} withdrawn on record.')
         if problems:
             raise SystemExit(1)
         return

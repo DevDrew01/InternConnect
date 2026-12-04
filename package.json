@@ -1,0 +1,11 @@
+{
+  "name": "internconnect-site",
+  "private": true,
+  "description": "Builds the page styling once (assets/css/tailwind.css) so the pages no longer compile Tailwind in the browser.",
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i assets/css/tailwind.input.css -o assets/css/tailwind.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}
