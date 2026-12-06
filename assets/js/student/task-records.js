@@ -135,7 +135,9 @@ function initStudentTaskRecords(me, mine, myTasks, mySub){
 
     // ---- Verified Resume: approved accomplishment reports ----
     const vbox = document.getElementById('pv-verified');
-    if(vbox){
+    // Database interns choose which approved lines show and in what order (PLAN.md Phase 16, step 16H).
+    if(vbox && me.databaseAccount && window.ICResumeDisplay) window.ICResumeDisplay.render(vbox);
+    else if(vbox){
         const ver = allTaskIds().flatMap(id => resumeLines(mySub(id)).map(line => [id, line]));
         vbox.innerHTML = ver.length ? ver.map(([id, line]) => '<div class="flex items-start justify-between gap-3 text-[13px] text-slate-600"><p>' + esc(line) + '</p><span class="text-[10.5px] text-slate-400 whitespace-nowrap">' + esc(taskInfo(id).title) + '</span></div>').join('')
             + '<p class="text-[10.5px] text-slate-400">Ask your coordinator if a verified entry needs changes.</p>'

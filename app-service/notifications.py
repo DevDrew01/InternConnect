@@ -63,6 +63,12 @@ def feed(role,account):
                 day=row['work_date'].isoformat()
                 add('attendance:'+day+':'+row['review'],'Attendance reviewed' if row['review'] else 'Attendance needs attention',
                     day+': '+(row['review'] or row['status'])+'.','attendance','day-log.html?date='+day,row['clock_out'])
+            # The coordinator changed the program's required hours (PLAN.md Phase 11).
+            cursor.execute('SELECT ps.program,ps.required_hours,ps.updated_at FROM program_settings ps JOIN student_batches b ON b.program=ps.program WHERE b.code=%s',(account['class_code'],))
+            for row in cursor.fetchall():
+                if account.get('alumni_state')!='approved':
+                    add('hours:'+row['program']+':'+str(row['required_hours']),'Required hours changed',
+                        f"Your program now requires {row['required_hours']} hours to complete the internship.",'attendance','attendance.html',row['updated_at'])
             # Answers to the intern's resume correction requests (PLAN.md Phase 16, step 16F).
             cursor.execute("SELECT id,task_id,status,decided_at FROM resume_correction_requests WHERE student_id=%s AND status<>'Open' AND decided_at>UTC_TIMESTAMP()-INTERVAL 30 DAY ORDER BY decided_at DESC LIMIT 100",(account['id'],))
             for row in cursor.fetchall():

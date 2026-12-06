@@ -8,6 +8,7 @@ from security import hash_password, token_hash
 from student_auth import RegistrationProfile, STUDENT_QUERY, public_student, plain_text, signup_rate
 from localtime import local_date
 from student_resume import Photo
+from school_settings import hours_for_program
 
 router = APIRouter()
 COORDINATOR_QUERY = ('SELECT a.*,o.class_code FROM coordinator_accounts a '
@@ -130,8 +131,9 @@ def state(account=Depends(coordinator)):
         batches = cursor.fetchall()
         cursor.execute(STUDENT_QUERY + 'JOIN coordinator_batches o ON o.class_code=a.class_code WHERE o.coordinator_id=%s', (account['id'],))
         students = [dict(public_student(row), requestedAt=local_date(row['created_at']).isoformat()) for row in cursor.fetchall()]
+        required = hours_for_program(cursor, account['program'])
     account['class_code'] = batches[0]['code'] if batches else ''
-    return {'user': public_coordinator(account), 'batches': [dict(code=b['code'], program=b['program'], school=b['school'], theme=b['theme'], status=b['status'], term=b['term'], createdAt=local_date(b['created_at']).isoformat(), coordinator=account['email']) for b in batches], 'students': students}
+    return {'requiredHours': required, 'user': public_coordinator(account), 'batches': [dict(code=b['code'], program=b['program'], school=b['school'], theme=b['theme'], status=b['status'], term=b['term'], createdAt=local_date(b['created_at']).isoformat(), coordinator=account['email']) for b in batches], 'students': students}
 
 
 @router.put('/api/coordinator/profile/photo')

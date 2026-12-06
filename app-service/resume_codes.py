@@ -15,6 +15,7 @@ from student_auth import student, LookupLimiter, client_address
 from partner_auth import partner
 from coordinator_auth import coordinator
 from resume_bullets import approved_bullets
+from resume_display import shown_bullets
 from audit import AUDIT_INSERT
 from localtime import local_date
 
@@ -62,7 +63,8 @@ def issue(account=Depends(student)):
         cursor.execute('SELECT COUNT(*) AS made FROM resume_codes WHERE student_id=%s AND created_at>UTC_TIMESTAMP()-INTERVAL 1 DAY', (account['id'],))
         if (cursor.fetchone() or {}).get('made', 0) >= DAILY_LIMIT:
             raise HTTPException(429, 'You made many resume codes today. Use one you already have, or try again tomorrow.')
-        lines = [dict(id=item['id'], taskId=item['taskId'], text=item['text']) for item in approved_bullets(cursor, [account['id']])]
+        chosen, approved = shown_bullets(cursor, account['id'])   # the lines the intern chose to show (16H)
+        lines = [dict(id=item['id'], taskId=item['taskId'], text=item['text']) for item in chosen]
         while True:
             code = new_code()
             cursor.execute('SELECT id FROM resume_codes WHERE code=%s', (code,))
@@ -70,10 +72,10 @@ def issue(account=Depends(student)):
                 break
         cursor.execute('INSERT INTO resume_codes (code,student_id,bullet_lines,created_at) VALUES (%s,%s,%s,UTC_TIMESTAMP())', (code, account['id'], json.dumps(lines)))
         row = dict(id=cursor.lastrowid, student_id=account['id'], class_code=account['class_code'])
-        audit(cursor, row, 'student', account['id'], f'Made resume code ending {code[-4:]} with {len(lines)} verified line(s)')
+        audit(cursor, row, 'student', account['id'], f'Made resume code ending {code[-4:]} with {len(lines)} of {approved} verified line(s)')
         cursor.execute('SELECT created_at FROM resume_codes WHERE id=%s', (row['id'],))
         made = cursor.fetchone()
-    return {'code': shown(code), 'issuedOn': local_date(made['created_at']).isoformat(), 'lines': [line['text'] for line in lines]}
+    return {'code': shown(code), 'issuedOn': local_date(made['created_at']).isoformat(), 'lines': [line['text'] for line in lines], 'approved': approved}
 
 
 @router.get('/api/student/resume-codes')

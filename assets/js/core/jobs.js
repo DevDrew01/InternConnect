@@ -60,6 +60,8 @@ function resumeHtml(key, name, withVerified){
         const ver = key.startsWith('application-') ? (r.verified || []).map(line => [gone[line] ? 'Withdrawn on ' + formatDate(gone[line]) : '', line, !!gone[line]])
             : allTaskIds().flatMap(id => taskSubmissions(id).filter(x => x.name === name).flatMap(resumeLines).map(line => [taskInfo(id).title, line]));
         html += '<div class="mt-3 border-t border-slate-200 pt-3"><div class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 inline-block px-2 py-0.5 rounded-full mb-2"><i class="fa-solid fa-circle-check mr-1"></i>Verified by the coordinator</div>'
+          // The intern may show only some approved lines (PLAN.md Phase 16, step 16H); the company is told how many.
+          + (key.startsWith('application-') && r.verifiedTotal > (r.verified || []).length ? '<p class="text-[11px] text-slate-500 mb-1">' + esc('The intern chose to show ' + (r.verified || []).length + ' of ' + r.verifiedTotal + ' approved lines. The words are as the coordinator approved them.') + '</p>' : '')
           + (ver.length ? ver.map(([t, b, withdrawn]) => '<div class="flex justify-between gap-3 text-[12.5px] py-1 ' + (withdrawn ? 'text-slate-400' : 'text-slate-700') + '"><p class="' + (withdrawn ? 'line-through' : '') + '">' + esc(b) + '</p><span class="text-[10.5px] whitespace-nowrap ' + (withdrawn ? 'font-semibold text-red-600' : 'text-slate-400') + '">' + esc(t) + '</span></div>').join('') : '<p class="text-[12px] text-slate-400">No verified OJT entries.</p>') + '</div>';
     }
     return html;

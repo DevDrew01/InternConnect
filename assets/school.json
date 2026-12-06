@@ -1,0 +1,17 @@
+{
+  "_notes": "School settings (PLAN.md Phase 11). One installation per school; edit this file for another school. Times are always Philippine time (UTC+8). The GPS accuracy limit is the IC_GPS_ACCURACY_LIMIT_M setting, not this file. Required hours here are defaults: a coordinator can change their own program's hours in Classes.",
+  "name": "PHINMA - St. Jude College Dasmariñas Cavite",
+  "shortName": "PHINMA SJCDC",
+  "emailDomain": "phinmaed.com",
+  "logos": {
+    "left": "assets/img/phinma-sjcdc-logo-left.png",
+    "right": "assets/img/phinma-sjcdc-logo-right.png"
+  },
+  "programs": [
+    {"name": "BS Computer Science", "code": "BSCS", "requiredHours": 486},
+    {"name": "BS Hospitality Management", "code": "BSHM", "requiredHours": 486},
+    {"name": "BS Business Administration", "code": "BSBA", "requiredHours": 486}
+  ],
+  "requiredHours": 486,
+  "geofenceMeters": 150
+}

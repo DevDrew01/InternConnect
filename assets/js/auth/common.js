@@ -41,7 +41,7 @@ if(NO_PAGE_DISCARD) document.addEventListener('keydown', (e) => {
 /* ============ Register (same code for Coordinator, Student and Partner) ============ */
 
 // St. Jude accounts use this address. Interns who type another one see a note, never a block (PLAN.md Phase 12C).
-const SCHOOL_EMAIL_DOMAIN = 'phinmaed.com';
+let SCHOOL_EMAIL_DOMAIN = 'phinmaed.com';   // fallback only: assets/school.json sets it (PLAN.md Phase 11)
 
 // Page order per role. Interns and partners start with the class code, so a wrong code fails on the first page.
 // Every flow ends with the email and password page, which also submits, so the password is never carried between pages.

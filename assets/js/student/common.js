@@ -23,6 +23,7 @@ function initStudentRecords(){
       try{
         if(!sessionStorage.getItem('ic_student_token')) throw {status: 401};
         const result = await window.ICStudentApi.me();
+        window.ICSchool?.useHours(result.requiredHours);   // the program's required hours (PLAN.md Phase 11)
         const applications = await window.ICStudentApi.applications();
         const placementResult = await window.ICStudentApi.placements();
         cacheDatabasePlacements(placementResult.placements, placementResult.pipeline);

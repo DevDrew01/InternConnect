@@ -1,4 +1,5 @@
 import csv
+from functools import lru_cache
 import re
 from pathlib import Path
 from typing import Iterable
@@ -16,13 +17,27 @@ def _lookup_key(skill: str) -> str:
     return re.sub(r'\s+', ' ', skill).strip().casefold()
 
 
-def normalize_skills(skills: Iterable[str], catalog: Iterable[str]) -> list[str]:
-    """Use canonical O*NET spelling for exact matches; retain unknown input."""
+def _canonical_map(catalog: Iterable[str]) -> dict[str, str]:
     canonical_by_key = {}
     for term in catalog:
         cleaned = term.strip()
         if cleaned:
             canonical_by_key.setdefault(_lookup_key(cleaned), cleaned)
+    return canonical_by_key
+
+
+@lru_cache(maxsize=4)
+def _cached_canonical_map(catalog: tuple[str, ...]) -> dict[str, str]:
+    return _canonical_map(catalog)
+
+
+def normalize_skills(skills: Iterable[str], catalog: Iterable[str]) -> list[str]:
+    """Use canonical O*NET spelling for exact matches; retain unknown input.
+
+    The service's catalog is a fixed tuple, so its lookup is built once (PLAN.md Phase 8: building it on every call took
+    about 0.5 s per match request, and 20 students at once waited about 13 s). The result is the same either way.
+    """
+    canonical_by_key = _cached_canonical_map(catalog) if isinstance(catalog, tuple) else _canonical_map(catalog)
 
     normalized = []
     seen = set()

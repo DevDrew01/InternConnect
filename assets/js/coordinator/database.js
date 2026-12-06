@@ -1,6 +1,7 @@
 // Hydrate existing coordinator screens from records owned by the authenticated account.
 window.syncCoordinatorState = async function(){
     const result = await window.ICCoordinatorApi.state();
+    window.ICSchool?.useHours(result.requiredHours);   // the program's required hours (PLAN.md Phase 11)
     const partnerResult = await window.ICCoordinatorApi.partners();
     const applicationResult = await window.ICCoordinatorApi.applications();
     const placementResult = await window.ICCoordinatorApi.placements();

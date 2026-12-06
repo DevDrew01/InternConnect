@@ -13,9 +13,10 @@ from coordinator_auth import coordinator
 from audit import AUDIT_INSERT
 from managed_partners import IS_MANAGED
 from localtime import local_date
+from school_settings import SCHOOL, hours_by_class
 
 router = APIRouter()
-REQUIRED_HOURS = 486
+REQUIRED_HOURS = SCHOOL['requiredHours']   # school-wide default; each program's value comes from hours_by_class
 
 NEEDS = {'endorsement': 'verified endorsement letter', 'acceptance': 'verified acceptance letter',
          'dtr': 'verified signed DTR', 'evaluation': 'verified supervisor evaluation'}
@@ -69,11 +70,11 @@ def stage_before_deployment(application_status, documents, managed=False):
     return ('Accepted', []) if not missing else ('Endorsed', missing)
 
 
-def stage_after_deployment(completed, hours, documents):
-    """(status, what is still needed for the next status)."""
+def stage_after_deployment(completed, hours, documents, required=REQUIRED_HOURS):
+    """(status, what is still needed for the next status). `required` is the program's required hours."""
     if completed:
         return 'Completed', []
-    missing = [] if hours >= REQUIRED_HOURS else [f'{REQUIRED_HOURS} credited hours']
+    missing = [] if hours >= required else [f'{required} credited hours']
     if 'dtr' not in documents:
         missing.append(NEEDS['dtr'])
     if missing:
@@ -82,19 +83,21 @@ def stage_after_deployment(completed, hours, documents):
 
 
 def deployed_progress(cursor, rows):
-    """{student id: dict(status, missing, hours, documents, completedAt)} for official placement rows."""
+    """{student id: dict(status, missing, hours, requiredHours, documents, completedAt)} for official placement rows (with class_code)."""
     ids = [row['student_id'] for row in rows]
     if not ids:
         return {}
     hours, documents = credited_hours(cursor, ids), verified_documents(cursor, ids)
+    required = hours_by_class(cursor, [row.get('class_code') for row in rows])
     cursor.execute(f'SELECT student_id,completed_at FROM placement_completions WHERE student_id IN ({_in_list(ids)})', tuple(ids))
     completed = {row['student_id']: row['completed_at'] for row in cursor.fetchall()}
     progress = {}
     for row in rows:
         number = row['student_id']
         mine = documents.get((row['company_id'], number), set())
-        status, missing = stage_after_deployment(number in completed, hours.get(number, 0), mine)
-        progress[number] = dict(status=status, missing=missing, hours=hours.get(number, 0), documents=sorted(mine),
+        needed = required.get(row.get('class_code'), REQUIRED_HOURS)
+        status, missing = stage_after_deployment(number in completed, hours.get(number, 0), mine, needed)
+        progress[number] = dict(status=status, missing=missing, hours=hours.get(number, 0), requiredHours=needed, documents=sorted(mine),
                                 completedAt=local_date(completed[number]).isoformat() if number in completed else None)
     return progress
 

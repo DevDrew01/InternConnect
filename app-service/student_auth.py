@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 import mysql.connector
 from db import database
 from security import hash_password, token_hash
+from school_settings import hours_by_class
 
 router = APIRouter(prefix='/api/auth/student')
 lookup_router = APIRouter()
@@ -238,8 +239,9 @@ def me(account=Depends(student)):
         cursor = connection.cursor(dictionary=True)
         cursor.execute('SELECT payload FROM student_resumes WHERE account_id=%s', (account['id'],))
         row = cursor.fetchone()
+        required = hours_by_class(cursor, [account['class_code']]).get(account['class_code'])
     payload = row['payload'] if row else None
-    return {'user': public_student(account), 'resume': json.loads(payload) if isinstance(payload, str) else payload}
+    return {'requiredHours': required, 'user': public_student(account), 'resume': json.loads(payload) if isinstance(payload, str) else payload}
 
 
 @router.delete('/session')

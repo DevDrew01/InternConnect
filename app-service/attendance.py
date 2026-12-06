@@ -11,13 +11,14 @@ import time
 from datetime import date, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, model_validator
-from db import database
+from db import database, retry_transaction
 from student_auth import student
 from alumni import intern
 from partner_auth import partner
 from coordinator_auth import coordinator
 from student_resume import Photo
 from placement_stages import REQUIRED_HOURS, credited
+from school_settings import hours_by_class
 from audit import record_attendance
 
 router=APIRouter()
@@ -199,7 +200,7 @@ def challenge(account=Depends(intern)):
 @router.post('/api/student/attendance/clock')
 def clock(body:Clock,account=Depends(intern)):
     try:
-        return perform_clock(body,account)
+        return retry_transaction(lambda: perform_clock(body,account))   # simultaneous time-ins may deadlock (PLAN.md Phase 8)
     except Refusal as refusal:
         log_refused(account['id'],body,refusal)
         raise
@@ -322,6 +323,7 @@ def absence_and_holiday_rows(cursor,placed,items,today):
         attended.setdefault(email,set()).add(item['date'])
         hours[email]=hours.get(email,0)+item['hours']
     inserts,rows=[],[]
+    required=hours_by_class(cursor,[placement['class_code'] for placement in placed])
     for placement in placed:
         email=placement['email'].lower()
         schedule=unpack(placement['schedule'])
@@ -329,7 +331,7 @@ def absence_and_holiday_rows(cursor,placed,items,today):
         mine=stored.setdefault(placement['student_id'],{})
         off=holidays.get(placement['class_code'],{})
         done=attended.get(email,set())
-        if hours.get(email,0)<REQUIRED_HOURS:  # no new absences once the required hours are credited
+        if hours.get(email,0)<required.get(placement['class_code'],REQUIRED_HOURS):  # no new absences once the program's required hours are credited
             for day in missing_workdays(schedule,deployed,today,set(off),done,set(mine)):
                 mine[day]={'review':'','note':None}
                 inserts.append((placement['student_id'],day))

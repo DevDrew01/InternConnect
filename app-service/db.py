@@ -1,6 +1,8 @@
 from contextlib import contextmanager
 import os
+import random
 import re
+import time
 import mysql.connector
 
 
@@ -26,3 +28,20 @@ def database():
         raise
     finally:
         connection.close()
+
+
+# MySQL cancels one of two transactions that lock each other (deadlock, 1213) or that wait too long for a lock (1205).
+# Found by the Phase 8 load check: 20 interns timing in at the same moment got 17 cancelled. Such a transaction was
+# rolled back completely, so running it again is safe.
+RETRY_ERRNOS = {1213, 1205}
+
+
+def retry_transaction(work, attempts=3):
+    """Run work() (which opens its own database() transaction); run it again if MySQL cancelled it for a lock conflict."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return work()
+        except mysql.connector.Error as error:
+            if error.errno not in RETRY_ERRNOS or attempt == attempts:
+                raise
+            time.sleep(0.02 * attempt + random.random() * 0.05)   # a short, uneven pause so the retries do not collide again

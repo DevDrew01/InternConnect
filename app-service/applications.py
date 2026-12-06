@@ -9,7 +9,7 @@ from student_auth import student, public_student
 from partner_auth import partner
 from coordinator_auth import coordinator
 from alumni import INTERN_POSTING, ALUMNI_POSTING, is_alumni, is_internship, check_eligible
-from resume_bullets import approved_bullets
+from resume_display import shown_bullets
 from resume_corrections import withdrawn_lines
 from managed_partners import managed_company
 from audit import AUDIT_INSERT
@@ -72,8 +72,8 @@ def apply(body: Apply, account=Depends(student)):
             resume = decode(saved['payload']) if saved else None
             if not resume or not resume.get('savedAt') or not resume.get('hard'):
                 raise HTTPException(400, 'Save your resume with at least one technical skill before applying.')
-            snapshot = dict(resume, profile=public_student(account),
-                            verified=[item['text'] for item in approved_bullets(cursor, [account['id']])])
+            shown, approved = shown_bullets(cursor, account['id'])   # the intern's choice of lines (PLAN.md Phase 16, step 16H)
+            snapshot = dict(resume, profile=public_student(account), verified=[item['text'] for item in shown], verifiedTotal=approved)
             cursor.execute("INSERT INTO internship_applications (student_id,posting_id,company_id,title,internship,resume_snapshot,status,created_at,updated_at) VALUES (%s,%s,%s,%s,%s,%s,'Pending',UTC_TIMESTAMP(),UTC_TIMESTAMP())", (account['id'], body.postingId, posting['company_id'], job['title'], internship, json.dumps(snapshot)))
     except mysql.connector.IntegrityError as error:
         if error.errno == 1062:

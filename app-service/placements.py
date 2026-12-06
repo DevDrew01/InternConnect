@@ -10,10 +10,11 @@ from partner_auth import partner
 from student_resume import Resume, Photo
 from placement_stages import deployed_progress, pipeline
 from localtime import local_date
+from school_settings import SCHOOL
 
 router = APIRouter()
-# Thesis Chapter 3 sets the default geofence radius to 150 m (adjustable per site). The pages use the same value.
-DEFAULT_GEOFENCE_M = 150
+# Thesis Chapter 3 sets the default geofence radius (150 m for St. Jude, D4), kept in assets/school.json with the pages.
+DEFAULT_GEOFENCE_M = SCHOOL['geofenceMeters']
 
 
 class Site(BaseModel):
@@ -104,7 +105,7 @@ def placement_view(row,state):
     if state['completedAt']:
         history.append({'status':'Completed','date':state['completedAt'],'note':'Confirmed by coordinator'})
     return dict(name=row['name'],email=row['email'],studentNo=row['student_number'],classCode=row['class_code'],
-        applicationId=row['application_id'],company=row['company'],position=row['title'],status=state['status'],hours=state['hours'],
+        applicationId=row['application_id'],company=row['company'],position=row['title'],status=state['status'],hours=state['hours'],requiredHours=state['requiredHours'],
         missing=state['missing'],documents=state['documents'],completedAt=state['completedAt'],
         schedule=json.loads(row['schedule']) if isinstance(row['schedule'],str) else row['schedule'],
         deployedAt=deployed,databasePlacement=True,real=True,history=history)

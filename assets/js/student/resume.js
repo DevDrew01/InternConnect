@@ -344,11 +344,11 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
       if(!datesValid() || exporting) return;
       const data = collect(), f = data.fields;
       if(data.custom.some(c => reservedResumeTitle(c.title))) return toast(RESERVED_TITLE_MESSAGE, 'warn');
-      let verified = allTaskIds().flatMap(id => taskSubmissions(id).filter(s => s.name === me.name).flatMap(resumeLines)), stamp = null;
+      let verified = allTaskIds().flatMap(id => taskSubmissions(id).filter(s => s.name === me.name).flatMap(resumeLines)), stamp = null, approved = 0;
       if(me.databaseAccount){
         // The verified lines on the PDF are the ones the server stores under this code, so a check shows the same lines.
         exporting = true;
-        try { const made = await window.ICStudentApi.makeResumeCode(); verified = made.lines; stamp = {code: made.code, issuedOn: made.issuedOn}; }
+        try { const made = await window.ICStudentApi.makeResumeCode(); verified = made.lines; approved = made.approved || 0; stamp = {code: made.code, issuedOn: made.issuedOn}; }
         catch(error){ return toast(error.message || 'Could not make a resume code. Check your connection and try again.', 'warn'); }
         finally { exporting = false; }
         renderCodes();
@@ -360,7 +360,8 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
         ['Certifications', data.certsOn ? data.certs.map(c => c.filter(Boolean).join(' - ')).join('\n') : ''],
         ['Volunteer Work', f['ed-volunteer']], ['Education', educationText(f)], ['Honors and Awards', f['ed-awards']],
         ...data.custom.map(c => [c.title || 'Additional Section', c.text]),
-        ['Verified Internship Experience', verified.join('\n')]
+        // When the intern hid some lines (16H) the PDF says so, as the company's copy of an application does.
+        ['Verified Internship Experience', verified.concat(approved > verified.length ? ['(' + verified.length + ' of ' + approved + ' coordinator-approved lines shown)'] : []).join('\n')]
       ], data.photoOn ? session()?.avatar : '', toast, data.workExperiences || [], {
         program:f['ed-educationProgram'],school:f['ed-educationSchool'],
         start:f['ed-educationStart'],end:f['ed-educationEnd']

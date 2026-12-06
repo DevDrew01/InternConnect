@@ -16,7 +16,7 @@ const getClasses = () => Object.assign({'PHINMA-CS-2026': {program: 'BS Computer
 
 // classes = { code: { program, theme, school, coordinator, term, status: active | closed | archived, createdAt } }
 const SEED_CODE = 'PHINMA-CS-2026';   // demo class used by the demo login
-const REQUIRED_HOURS = 486;
+let REQUIRED_HOURS = 486;   // fallback only: assets/school.json and the API set the program's hours (PLAN.md Phase 11)
 
 
 // Every batch of the logged-in coordinator (newest first)

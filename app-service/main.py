@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
 import json
+import logging
 import math
 import os
 import secrets
@@ -34,11 +35,14 @@ from agreements import router as agreements_router
 from vault_requests import router as vault_requests_router
 from resume_codes import router as resume_codes_router
 from resume_corrections import router as resume_corrections_router
+from resume_display import router as resume_display_router
+from program_hours import router as program_hours_router
 from report_checks import router as report_checks_router
 
 # Development conveniences (any localhost origin, the interactive API pages) stay off unless IC_ENV=development,
 # so a server that sets nothing is the safe one. start-local.cmd sets it for local work.
 DEVELOPMENT = os.getenv('IC_ENV', '').strip().lower() == 'development'
+log = logging.getLogger('internconnect.app')
 app = FastAPI(title='InternConnect App API', **({} if DEVELOPMENT else {'docs_url': None, 'redoc_url': None, 'openapi_url': None}))
 app.include_router(student_router)
 app.include_router(class_code_router)
@@ -62,6 +66,8 @@ app.include_router(vault_requests_router)
 app.include_router(managed_partners_router)
 app.include_router(resume_codes_router)
 app.include_router(resume_corrections_router)
+app.include_router(resume_display_router)
+app.include_router(program_hours_router)
 app.include_router(report_checks_router)
 app.add_middleware(CORSMiddleware,
     allow_origins=[x.strip() for x in os.getenv('IC_APP_ALLOWED_ORIGINS', '').split(',') if x.strip()],
@@ -105,6 +111,8 @@ async def add_security_headers(request, call_next):
 
 @app.exception_handler(mysql.connector.Error)
 async def database_error(request, error):
+    # The answer stays general; the server log keeps the MySQL error so a failure under load is not hidden (Phase 8).
+    log.warning('Database error on %s %s: %s %s', request.method, request.url.path, getattr(error, 'errno', ''), getattr(error, 'msg', error))
     return JSONResponse(status_code=503, content={'detail': 'Posting database is unavailable. Check server database configuration.'})
 
 
@@ -177,7 +185,7 @@ def health():
         for table in ('audit_events', 'companies', 'partner_accounts', 'posting_sessions', 'job_postings',
                       'student_batches', 'student_accounts', 'student_sessions',
                       'coordinator_accounts', 'coordinator_batches', 'coordinator_sessions',
-                      'login_attempts', 'partner_profiles', 'student_resumes', 'internship_applications', 'official_placements', 'student_attendance', 'attendance_holidays', 'attendance_absences', 'attendance_attempts', 'classwork_tasks', 'narrative_reports', 'resume_drafts', 'resume_bullets', 'resume_bullet_seals', 'resume_skipped', 'resume_bullet_checks', 'resume_codes', 'resume_bullet_corrections', 'resume_correction_requests', 'notification_receipts', 'vault_letters', 'student_alumni', 'vault_verifications', 'placement_completions', 'company_agreements', 'managed_companies', 'vault_change_requests'):
+                      'login_attempts', 'partner_profiles', 'student_resumes', 'internship_applications', 'official_placements', 'student_attendance', 'attendance_holidays', 'attendance_absences', 'attendance_attempts', 'classwork_tasks', 'narrative_reports', 'resume_drafts', 'resume_bullets', 'resume_bullet_seals', 'resume_skipped', 'resume_bullet_checks', 'resume_codes', 'resume_bullet_corrections', 'resume_correction_requests', 'resume_bullet_display', 'program_settings', 'notification_receipts', 'vault_letters', 'student_alumni', 'vault_verifications', 'placement_completions', 'company_agreements', 'managed_companies', 'vault_change_requests'):
             cursor.execute(f'SELECT * FROM {table} LIMIT 0')
             cursor.fetchall()
     return {'status': 'ok', 'database': 'mysql'}

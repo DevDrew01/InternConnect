@@ -169,6 +169,14 @@ CREATE TABLE IF NOT EXISTS resume_codes (
  created_at DATETIME NOT NULL, withdrawn_at DATETIME NULL, UNIQUE KEY(code), INDEX code_student (student_id,created_at),
  FOREIGN KEY(student_id) REFERENCES student_accounts(id)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS program_settings (
+ program VARCHAR(150) PRIMARY KEY, required_hours INT NOT NULL, updated_by BIGINT NOT NULL, updated_at DATETIME NOT NULL,
+ FOREIGN KEY(updated_by) REFERENCES coordinator_accounts(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_bullet_display (
+ student_id BIGINT PRIMARY KEY, payload JSON NOT NULL, updated_at DATETIME NOT NULL,
+ FOREIGN KEY(student_id) REFERENCES student_accounts(id)
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS vault_verifications (
  letter_id BIGINT NOT NULL, version INT NOT NULL, verified_by BIGINT NOT NULL, verified_at DATETIME NOT NULL,
  PRIMARY KEY(letter_id,version), FOREIGN KEY(verified_by) REFERENCES coordinator_accounts(id)

@@ -1,6 +1,11 @@
+from collections import OrderedDict
+from contextlib import asynccontextmanager
 from functools import lru_cache
+import logging
 import os
 from pathlib import Path
+import threading
+import time
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,7 +28,19 @@ MATCH_THRESHOLD = parse_threshold(os.getenv('IC_MATCH_THRESHOLD'))
 # Development conveniences (any localhost origin, the interactive API pages) stay off unless IC_ENV=development,
 # so a server that sets nothing is the safe one. start-local.cmd sets it for local work.
 DEVELOPMENT = os.getenv('IC_ENV', '').strip().lower() == 'development'
-app = FastAPI(title='InternConnect AI Service', **({} if DEVELOPMENT else {'docs_url': None, 'redoc_url': None, 'openapi_url': None}))
+# Build the career index when the service starts (PLAN.md Phase 8); IC_WARM_UP=0 turns it off.
+WARM_UP = os.getenv('IC_WARM_UP', '1').strip() != '0'
+log = logging.getLogger('internconnect.ai')
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    if WARM_UP:
+        threading.Thread(target=warm_up, name='career-index', daemon=True).start()
+    yield
+
+
+app = FastAPI(title='InternConnect AI Service', lifespan=lifespan, **({} if DEVELOPMENT else {'docs_url': None, 'redoc_url': None, 'openapi_url': None}))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -64,13 +81,63 @@ class CareerRequest(BaseModel):
         return cleaned
 
 
-@lru_cache(maxsize=1)
+_career_index = None
+_career_lock = threading.Lock()
+
+
 def career_index():
-    occupations=sorted(require_occupation_catalog().occupations.values(),key=lambda item:item['code'])
-    if not occupations:
-        raise HTTPException(503,'The career catalog is empty. Import the occupation data first.')
-    vectors=get_model().encode([profile_text(item) for item in occupations],normalize_embeddings=True,convert_to_numpy=True)
-    return occupations,vectors
+    """The O*NET occupations and their vectors, built once (about 25 s). Start-up builds it in the background
+    (warm_up), so the first student who opens the fallback does not wait; a request during the build waits for it."""
+    global _career_index
+    with _career_lock:
+        if _career_index is None:
+            occupations=sorted(require_occupation_catalog().occupations.values(),key=lambda item:item['code'])
+            if not occupations:
+                raise HTTPException(503,'The career catalog is empty. Import the occupation data first.')
+            vectors=get_model().encode([profile_text(item) for item in occupations],normalize_embeddings=True,convert_to_numpy=True)
+            _career_index=(occupations,vectors)
+        return _career_index
+
+
+# Posting vectors are remembered by their exact skill text (PLAN.md Phase 8): every student of a class sends the same
+# open postings, and encoding them again on each request made 20 students at once wait about 14 s. The same text always
+# gives the same vector, so scores do not change. Only posting text is kept, never a student's skills.
+ENCODING_CACHE_SIZE = max(0, int(os.getenv('IC_ENCODING_CACHE', '2048')))
+_posting_vectors: OrderedDict = OrderedDict()
+_posting_lock = threading.Lock()
+
+
+def encode_with_cache(student_text: str, posting_texts: list[str]):
+    """(student vector, [posting vectors]). Only posting texts not seen before are encoded, in one call with the student's."""
+    known = {}
+    with _posting_lock:
+        for text in posting_texts:
+            if text in _posting_vectors:
+                _posting_vectors.move_to_end(text)
+                known[text] = _posting_vectors[text]
+    missing = [text for text in dict.fromkeys(posting_texts) if text not in known]
+    vectors = get_model().encode([student_text] + missing, normalize_embeddings=True, convert_to_numpy=True)
+    if missing:
+        with _posting_lock:
+            for text, vector in zip(missing, vectors[1:]):
+                known[text] = vector
+                if ENCODING_CACHE_SIZE:
+                    _posting_vectors[text] = vector
+                    _posting_vectors.move_to_end(text)
+            while len(_posting_vectors) > ENCODING_CACHE_SIZE:
+                _posting_vectors.popitem(last=False)
+    return vectors[0], [known[text] for text in posting_texts]
+
+
+def warm_up():
+    """Load the model and build the career index in the background at start-up. A failure here is only logged: the
+    service still starts, and the first request tries again and reports the problem as before."""
+    try:
+        started = time.perf_counter()
+        career_index()
+        log.info('Career index ready in %.1f s', time.perf_counter() - started)
+    except Exception as error:  # noqa: BLE001 - missing model or O*NET files must not stop the service
+        log.warning('Career index not built at start-up: %s', getattr(error, 'detail', error))
 
 
 @app.post('/api/match/careers')
@@ -248,20 +315,15 @@ def rank_matches(request: RankRequest) -> dict[str, object]:
             contexts[posting.id] = {'code': occupation['code'], 'title': occupation['title']}
     catalog = get_onet_skill_catalog()
     student_skills = normalize_skills(request.student_skills, catalog)
-    texts = ['; '.join(student_skills)] + [
+    student_vector, posting_vectors = encode_with_cache('; '.join(student_skills), [
         '; '.join(normalize_skills(posting.required_skills, catalog))
         for posting in request.postings
-    ]
-    vectors = get_model().encode(
-        texts,
-        normalize_embeddings=True,
-        convert_to_numpy=True,
-    )
+    ])
     postings = [
         (posting.id, embedding)
-        for posting, embedding in zip(request.postings, vectors[1:])
+        for posting, embedding in zip(request.postings, posting_vectors)
     ]
-    matches = rank_embeddings(vectors[0], postings, MATCH_THRESHOLD)
+    matches = rank_embeddings(student_vector, postings, MATCH_THRESHOLD)
     for match in matches:
         if match['posting_id'] in contexts:
             match['onet_occupation'] = contexts[match['posting_id']]
