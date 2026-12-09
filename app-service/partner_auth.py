@@ -9,6 +9,7 @@ from student_auth import RegistrationProfile, open_batch, CLOSED_CODE, plain_tex
 from localtime import local_date
 from coordinator_auth import coordinator, owned_batch, Decision
 from student_resume import Photo
+from audit import record
 
 router = APIRouter()
 # Real industries, not school programs. The sign-up page offers the same list (assets/js/auth/registration-account.js).
@@ -116,6 +117,8 @@ def decide_partner(code: str, body: Decision, account=Depends(coordinator)):
         row = cursor.fetchone()
         if not row or row['status'] != 'pending':
             raise HTTPException(409, 'This request was already handled or is no longer available.')
+        record(cursor, code, 'coordinator', account['id'], 0, f"partner-{row['id']}",
+               f"{'Approved' if body.action == 'approve' else 'Rejected'} partner sign-up ({row['company']})", 'Success' if body.action == 'approve' else 'Deleted')
         if body.action == 'approve':
             cursor.execute("UPDATE partner_profiles SET status='active' WHERE account_id=%s", (row['id'],))
         else:

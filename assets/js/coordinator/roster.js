@@ -91,6 +91,10 @@ function initCoordinatorRoster(){
         if(!m) return;
         if(btn.dataset.act === 'files'){ openInternFiles(m.company, m.name); return; }
         if(btn.dataset.act === 'complete'){
+            if(getJSON('ic_session', {})?.databaseAccount){   // alumni status is stored on the server (PLAN.md 7C)
+                showToast('Complete the internship on Placements. ' + m.name + ' then asks for alumni status, and you approve it in Requests.', 'info');
+                return;
+            }
             if(!hasDoc(m.company, m.name, 'Supervisor evaluation')){
                 askConfirm('There is no signed supervisor evaluation scan in ' + m.name + "'s vault folder yet.\n\nOpen the folder to upload it?").then(ok => { if(ok) openInternFiles(m.company, m.name); });
                 return;

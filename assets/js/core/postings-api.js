@@ -42,6 +42,7 @@
   };
   root.ICStudentApi = {
     registerAlumni: data => request('/api/auth/alumni/register', {method: 'POST', body: JSON.stringify(data), studentAuth: true}),
+    requestAlumni: () => request('/api/student/alumni-request', {method: 'POST', body: '{}', studentAuth: true}),
     postings: async () => (await request('/api/student/postings', {studentAuth: true})).postings,
     placementDocuments: () => request('/api/student/placement/documents', {studentAuth:true}),
     placementDocument: kind => request('/api/student/placement/documents/'+encodeURIComponent(kind), {studentAuth:true}),
@@ -62,6 +63,7 @@
     resumeCodes: () => request('/api/student/resume-codes'),
     withdrawResumeCode: code => request('/api/student/resume-codes/withdraw', {method:'POST', body:JSON.stringify({code})}),
     resumeDisplay: () => request('/api/student/resume-bullets/display', {studentAuth:true}),
+    matchProfile: () => request('/api/student/match-profile', {studentAuth:true}),
     chooseResumeDisplay: (order, hidden) => request('/api/student/resume-bullets/display', {method:'PUT', body:JSON.stringify({order, hidden}), studentAuth:true}),
     resumeBullets: taskId => request('/api/student/resume-bullets?task_id='+encodeURIComponent(taskId), {studentAuth:true}),
     askCorrection: data => request('/api/student/resume-corrections', {method:'POST', body:JSON.stringify(data), studentAuth:true}),
@@ -141,6 +143,8 @@
     createBatch: data => coordinatorRequest('/api/coordinator/batches', {method: 'POST', body: JSON.stringify(data)}),
     updateBatch: (code, data) => coordinatorRequest('/api/coordinator/batches/' + encodeURIComponent(code), {method: 'PUT', body: JSON.stringify(data)}),
     deleteBatch: code => coordinatorRequest('/api/coordinator/batches/' + encodeURIComponent(code), {method: 'DELETE'}),
+    alumniRequests: async code => (await coordinatorRequest('/api/coordinator/alumni-requests?class_code=' + encodeURIComponent(code))).requests,
+    decideAlumni: (id, action) => coordinatorRequest('/api/coordinator/alumni-requests/' + encodeURIComponent(id) + '/decision', {method: 'POST', body: JSON.stringify({action})}),
     decide: (code, email, action) => coordinatorRequest('/api/coordinator/batches/' + encodeURIComponent(code) + '/students/decision', {method: 'POST', body: JSON.stringify({email, action})}),
     logout: async () => { try { await coordinatorRequest('/api/auth/coordinator/session', {method: 'DELETE'}); } finally { sessionStorage.removeItem('ic_coordinator_token'); } }
   };

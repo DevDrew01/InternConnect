@@ -9,10 +9,10 @@ from student_auth import student, public_student
 from partner_auth import partner
 from coordinator_auth import coordinator
 from alumni import INTERN_POSTING, ALUMNI_POSTING, is_alumni, is_internship, check_eligible
-from resume_display import shown_bullets
+from resume_display import shown_bullets, verified_skills
 from resume_corrections import withdrawn_lines
 from managed_partners import managed_company
-from audit import AUDIT_INSERT
+from audit import record
 from localtime import local_date, today
 
 router = APIRouter()
@@ -74,7 +74,10 @@ def apply(body: Apply, account=Depends(student)):
                 raise HTTPException(400, 'Save your resume with at least one technical skill before applying.')
             shown, approved = shown_bullets(cursor, account['id'])   # the intern's choice of lines (PLAN.md Phase 16, step 16H)
             snapshot = dict(resume, profile=public_student(account), verified=[item['text'] for item in shown], verifiedTotal=approved)
+            if not internship:   # Stage 2: a job application is ranked on both sections (PLAN.md row 20)
+                snapshot['verifiedSkills'] = verified_skills(shown)
             cursor.execute("INSERT INTO internship_applications (student_id,posting_id,company_id,title,internship,resume_snapshot,status,created_at,updated_at) VALUES (%s,%s,%s,%s,%s,%s,'Pending',UTC_TIMESTAMP(),UTC_TIMESTAMP())", (account['id'], body.postingId, posting['company_id'], job['title'], internship, json.dumps(snapshot)))
+            record(cursor, account['class_code'], 'student', account['id'], account['id'], f'application-{cursor.lastrowid}', f"Applied to {job['title']}")
     except mysql.connector.IntegrityError as error:
         if error.errno == 1062:
             raise HTTPException(409, 'You already applied to this posting.') from None
@@ -121,11 +124,14 @@ def save_decision(cursor, application_id, current, status):
 def decide(application_id: int, body: Status, account=Depends(partner)):
     with database() as connection:
         cursor = connection.cursor(dictionary=True)
-        cursor.execute('SELECT id,status FROM internship_applications WHERE id=%s AND company_id=%s FOR UPDATE', (application_id, account['company_id']))
+        cursor.execute('SELECT a.id,a.status,a.student_id,s.class_code FROM internship_applications a JOIN student_accounts s ON s.id=a.student_id '
+                       'WHERE a.id=%s AND a.company_id=%s FOR UPDATE', (application_id, account['company_id']))
         row = cursor.fetchone()
         if not row:
             raise HTTPException(404, 'Application not found.')
         save_decision(cursor, application_id, row['status'], body.status)
+        if row['status'] != body.status:
+            record(cursor, row['class_code'], 'partner', account['id'], row['student_id'], f'application-{application_id}', f'Set the application to {body.status}')
     return {'ok': True}
 
 
@@ -142,6 +148,5 @@ def decide_for_company(application_id: int, body: Status, account=Depends(coordi
         company = managed_company(cursor, row['company_id'], account)
         save_decision(cursor, application_id, row['status'], body.status)
         if row['status'] != body.status:
-            cursor.execute(AUDIT_INSERT, (company['class_code'], 'coordinator', account['id'], row['student_id'], f'application-{application_id}',
-                                          f'Recorded {body.status} for {company["name"]}'[:200], 'Success'))
+            record(cursor, company['class_code'], 'coordinator', account['id'], row['student_id'], f'application-{application_id}', f'Recorded {body.status} for {company["name"]}')
     return {'ok': True}

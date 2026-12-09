@@ -121,7 +121,18 @@ def approved_bullets(cursor, student_ids):
     """Approved bullets of these students whose seal still matches, in report order. Needs a dictionary cursor."""
     intact = [item['row'] for item in check(cursor, student_ids) if item['state'] == 'intact']
     intact.sort(key=lambda row: (row['task_id'], row['report_version'], row['position']))
-    return [dict(id=row['id'], taskId=row['task_id'], studentId=row['student_id'], text=row['final_text']) for row in intact]
+    return [dict(id=row['id'], taskId=row['task_id'], studentId=row['student_id'], text=row['final_text'], skills=skill_list(row.get('skills')))
+            for row in intact]
+
+
+def skill_list(value):
+    """The O*NET skills stored with a bullet (JSON text or an already decoded list)."""
+    if isinstance(value, (str, bytes, bytearray)):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return []
+    return [str(skill) for skill in value if str(skill).strip()] if isinstance(value, list) else []
 
 
 def close_requests(cursor, column, target_id, coordinator_id, answer):

@@ -5,6 +5,23 @@ function initStudentJobs({currentUserRecord, isAlumni, session, show, hide, toas
   let aiMatchScores = new Map();
   // 'loading' until the AI service answers, then 'ready' or 'unavailable'. No other formula fills in for it.
   let aiState = 'loading';
+  // Stage 2 (alumni with a database account): skills named by their approved OJT lines join the self-declared ones.
+  let verifiedMatch = {stage: 1, skills: [], lines: 0};
+  const withVerified = skills => {
+    const seen = new Set(), out = [];
+    skills.concat(verifiedMatch.skills).map(skill => String(skill).trim()).filter(Boolean).forEach(skill => {
+      if(!seen.has(skill.toLowerCase())){ seen.add(skill.toLowerCase()); out.push(skill); }
+    });
+    return out;
+  };
+  function updateSubtitle(){
+    const line = document.getElementById('jobsSubtitle'); if(!line) return;
+    line.textContent = verifiedMatch.stage === 2
+      ? (verifiedMatch.skills.length
+          ? 'Ranked by semantic match to your self-declared skills and ' + verifiedMatch.skills.length + ' skill' + (verifiedMatch.skills.length === 1 ? '' : 's') + ' named in your coordinator-approved OJT lines.'
+          : 'Ranked by semantic match to your self-declared skills. Your approved OJT lines name no extra skills.')
+      : 'Ranked by semantic match to your self-declared skills.';
+  }
   const aiClient = () => window.ICCore.aiMatching;
   let studentLocation = null;
   let jobDistances = new Map();
@@ -84,7 +101,7 @@ function initStudentJobs({currentUserRecord, isAlumni, session, show, hide, toas
   function resumeSkillsForDisplay(){
     const me = session() || {}, resume = getJSON('ic_resume', {})[jmKey(me)] || {};
     const own = [...(resume.hard || []), ...(resume.soft || [])].map(skill => String(skill).trim()).filter(Boolean);
-    return [...new Set(own.length ? own : jmSkills(me))];
+    return withVerified([...new Set(own.length ? own : jmSkills(me))]);
   }
   // Below-threshold fallback: when the service answered and no eligible posting reaches tau, show the student's key
   // skills, the closest O*NET occupations, and outbound links. Skills only are sent; nothing is scraped or fetched
@@ -193,7 +210,15 @@ function initStudentJobs({currentUserRecord, isAlumni, session, show, hide, toas
   }
   async function loadAiMatchScores(){
     const me = session() || {};
-    const studentSkills = jmSkills(me).map(skill => String(skill).trim()).filter(Boolean);
+    verifiedMatch = {stage: 1, skills: [], lines: 0};
+    if(me.databaseAccount && isAlumni(currentUserRecord()) && window.ICStudentApi?.matchProfile){
+      try{
+        const profile = await window.ICStudentApi.matchProfile();
+        if(profile && profile.stage === 2) verifiedMatch = {stage: 2, skills: Array.isArray(profile.verifiedSkills) ? profile.verifiedSkills : [], lines: profile.lines || 0};
+      }catch(error){ console.debug('Approved OJT skills could not be loaded; matching uses self-declared skills only.'); }
+    }
+    updateSubtitle();
+    const studentSkills = withVerified(jmSkills(me));
     const postings = aiClient().buildPostings(jobDetails);
     if(!studentSkills.length){ aiState = 'unavailable'; renderJobCards(); filterJobs(); return; }
     // No scoreable postings at all counts as "nothing matches", so the fallback still helps the student.

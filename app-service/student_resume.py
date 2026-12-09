@@ -147,11 +147,27 @@ class Photo(BaseModel):
         raise ValueError('Choose a PNG, JPG or WebP photo under 1 MB.')
 
 
+RESUME_AUDIT_MINUTES = 30   # the page saves after each change; one entry per sitting keeps the trail readable
+
+
 @router.put('/resume')
 def save_resume(body: Resume, account=Depends(student)):
+    from audit import record   # audit imports coordinator_auth, which imports this module
+    payload = body.model_dump()
     with database() as connection:
-        connection.cursor().execute('INSERT INTO student_resumes (account_id,payload,updated_at) VALUES (%s,%s,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_at=UTC_TIMESTAMP()',
-                                    (account['id'], json.dumps(body.model_dump())))
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute('SELECT payload FROM student_resumes WHERE account_id=%s FOR UPDATE', (account['id'],))
+        old = cursor.fetchone()
+        cursor.execute('INSERT INTO student_resumes (account_id,payload,updated_at) VALUES (%s,%s,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE payload=VALUES(payload),updated_at=UTC_TIMESTAMP()',
+                       (account['id'], json.dumps(payload)))
+        previous = old and old['payload']
+        if isinstance(previous, (str, bytes, bytearray)):
+            previous = json.loads(previous)
+        if previous != payload:
+            cursor.execute("SELECT id FROM audit_events WHERE class_code=%s AND actor_role='student' AND actor_id=%s AND resource_id='resume' "
+                           'AND created_at > UTC_TIMESTAMP() - INTERVAL %s MINUTE LIMIT 1', (account['class_code'], account['id'], RESUME_AUDIT_MINUTES))
+            if not cursor.fetchone():
+                record(cursor, account['class_code'], 'student', account['id'], account['id'], 'resume', 'Saved the self-declared resume')
     return {'ok': True}
 
 

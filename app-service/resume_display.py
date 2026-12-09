@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from db import database
 from student_auth import student
 from resume_bullets import approved_bullets
+from alumni import is_alumni
 from audit import AUDIT_INSERT
 
 router = APIRouter()
@@ -91,6 +92,17 @@ def shown_bullets(cursor, student_id):
     return [item for item in bullets if not item['hidden']], len(bullets)
 
 
+def verified_skills(items):
+    """The O*NET skills named by these approved lines, each once (any case), in the lines' order."""
+    seen, skills = set(), []
+    for item in items:
+        for skill in item.get('skills') or []:
+            if skill.lower() not in seen:
+                seen.add(skill.lower())
+                skills.append(skill)
+    return skills
+
+
 def task_titles(cursor, task_ids):
     if not task_ids:
         return {}
@@ -122,6 +134,17 @@ class DisplayChoice(BaseModel):
 def display(account=Depends(student)):
     with database() as connection:
         return listing(connection.cursor(dictionary=True), account['id'])
+
+
+@router.get('/api/student/match-profile')
+def match_profile(account=Depends(student)):
+    """Stage 2 (alumni): the skills of the approved lines they show join their self-declared skills for job matching.
+    Stage 1 (interns) matches on self-declared skills only, so no verified skills are given."""
+    if not is_alumni(account):
+        return {'stage': 1, 'verifiedSkills': [], 'lines': 0}
+    with database() as connection:
+        shown, _ = shown_bullets(connection.cursor(dictionary=True), account['id'])
+    return {'stage': 2, 'verifiedSkills': verified_skills(shown), 'lines': len(shown)}
 
 
 @router.put('/api/student/resume-bullets/display')

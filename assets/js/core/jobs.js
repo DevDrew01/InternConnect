@@ -74,7 +74,9 @@ const JOB_OPEN = ['Pending', 'Applied', 'Endorsed', 'Accepted'];
 function jmSkills(me){
     const r = me.applicationResume || getJSON('ic_resume', {})[jmKey(me)];
     const registered = getUsers().some(u => u.role === 'student' && u.email?.toLowerCase() === jmKey(me));
-    return (r?.savedAt ? (r.soft || []).concat(r.hard || []) : registered ? [] : JM_DEFAULT_SKILLS).map(x => x.toLowerCase());
+    // A job application (Stage 2) also carries the skills of the approved OJT lines it was sent with.
+    const verified = me.applicationResume && Array.isArray(me.applicationResume.verifiedSkills) ? me.applicationResume.verifiedSkills : [];
+    return [...new Set((r?.savedAt ? (r.soft || []).concat(r.hard || []) : registered ? [] : JM_DEFAULT_SKILLS).concat(verified).map(x => String(x).toLowerCase()))];
 }
 // 40% course fit + 60% share of the job's skills found in the student's resume
 function jobMatch(job, me){

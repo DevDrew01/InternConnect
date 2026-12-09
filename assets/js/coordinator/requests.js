@@ -101,7 +101,7 @@ function currentCoordinator(){ return getJSON('ic_session', null) || {}; }
 
 function alumniRequestCard(req){
     const date = req.requestedAt ? new Date(req.requestedAt).toLocaleString([], {month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit'}) : '—';
-    return `<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex items-center justify-between gap-4" data-alumni-request-email="${esc(req.email)}">
+    return `<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex items-center justify-between gap-4" data-alumni-request-email="${esc(req.email)}"${req.id ? ` data-alumni-id="${esc(String(req.id))}"` : ''}>
       <div class="flex items-center gap-3 min-w-0">
         <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[12px] font-semibold flex-shrink-0">${esc((req.studentName || '?').split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div>
         <div class="min-w-0">
@@ -117,13 +117,26 @@ function alumniRequestCard(req){
     </div>`;
 }
 
-function renderAlumniRequestSection(){
+// Database coordinators read finishing interns' requests from the server (PLAN.md 7C); prototype accounts keep localStorage.
+async function databaseAlumniRequests(){
+    try {
+        return (await window.ICCoordinatorApi.alumniRequests(activeClassCode())).map(r => ({id: r.id, email: r.email, studentName: r.name,
+            program: r.program, classCode: r.classCode, requestedAt: r.requestedAt}));
+    } catch(error){
+        showToast('Alumni requests could not be loaded: ' + error.message, 'warn');
+        return [];
+    }
+}
+
+async function renderAlumniRequestSection(){
     const marker = document.getElementById('alumniRequestSection');
     const wr = document.getElementById('wr-students');
     if(!wr && !marker) return;
     const me = currentCoordinator();
     if(me.role !== 'coordinator') return;
-    const filtered = getAlumniRequests().filter(r => r.status === 'pending' && (!r.coordinatorEmail || r.coordinatorEmail === me.email) && (!r.classCode || r.classCode === activeClassCode()));
+    const filtered = me.databaseAccount ? await databaseAlumniRequests()
+        : getAlumniRequests().filter(r => r.status === 'pending' && (!r.coordinatorEmail || r.coordinatorEmail === me.email) && (!r.classCode || r.classCode === activeClassCode()));
+    if(!document.getElementById('wr-students') && !document.getElementById('alumniRequestSection')) return;
     if(marker){
         marker.querySelector('[data-alumni-count]').textContent = '(' + filtered.length + ')';
         const list = marker.querySelector('[data-alumni-list]');
@@ -133,9 +146,20 @@ function renderAlumniRequestSection(){
     const section = document.createElement('section');
     section.id = 'alumniRequestSection';
     section.className = 'space-y-3 mb-5';
+    if(document.getElementById('alumniRequestSection')) return renderAlumniRequestSection();   // another render finished first
     section.innerHTML = `<div class="flex items-center justify-between"><div><h2 class="text-base font-bold text-slate-900">Alumni Status Requests <span class="text-[11px] font-semibold text-slate-400" data-alumni-count>(${filtered.length})</span></h2><p class="text-[12px] text-slate-500 mt-0.5">Students who completed their OJT and requested Alumni status.</p></div></div><div class="space-y-3" data-alumni-list>${filtered.length ? filtered.map(alumniRequestCard).join('') : '<p class="text-[12.5px] text-slate-400">No pending alumni status requests.</p>'}</div>`;
     const main = document.querySelector('main');
     if(main) main.insertBefore(section, main.firstElementChild);
+}
+
+async function processDatabaseAlumniRequest(id, name, action){
+    try {
+        await window.ICCoordinatorApi.decideAlumni(id, action);
+        showToast(action === 'approve' ? name + ' is now an Alumni.' : name + "'s alumni request was rejected.", action === 'approve' ? 'success' : 'warn');
+    } catch(error){
+        showToast(error.message, 'warn');
+    }
+    renderAlumniRequestSection();
 }
 
 function processAlumniRequest(email, action){
@@ -176,7 +200,8 @@ document.addEventListener('click', async (e) => {
     if(approve || reject){
         const card = (approve || reject).closest('[data-alumni-request-email]');
         if(reject && card && !await askConfirm('Reject this alumni request? The student stays an intern.')) return;
-        if(card) processAlumniRequest(card.dataset.alumniRequestEmail, approve ? 'approve' : 'reject');
+        if(card && card.dataset.alumniId) processDatabaseAlumniRequest(card.dataset.alumniId, card.querySelector('.font-semibold')?.textContent || 'The intern', approve ? 'approve' : 'reject');
+        else if(card) processAlumniRequest(card.dataset.alumniRequestEmail, approve ? 'approve' : 'reject');
     }
 });
 function initCoordinatorAlumniRequests(){

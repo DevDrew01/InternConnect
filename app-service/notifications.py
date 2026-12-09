@@ -69,6 +69,12 @@ def feed(role,account):
                 if account.get('alumni_state')!='approved':
                     add('hours:'+row['program']+':'+str(row['required_hours']),'Required hours changed',
                         f"Your program now requires {row['required_hours']} hours to complete the internship.",'attendance','attendance.html',row['updated_at'])
+            # The answer to a finishing intern's alumni request (PLAN.md Phase 7C).
+            cursor.execute("SELECT state,decided_at FROM student_alumni WHERE student_id=%s AND source='intern' AND state IN ('approved','rejected') AND decided_at IS NOT NULL",(account['id'],))
+            for row in cursor.fetchall():
+                add('alumni-decision:'+row['state']+':'+row['decided_at'].isoformat(),'Alumni request answered',
+                    'You now have alumni status. Job Matching shows full-time and part-time jobs.' if row['state']=='approved' else 'Your coordinator did not approve your alumni request. You can ask again later.',
+                    'jobs','job-matching.html',row['decided_at'])
             # Answers to the intern's resume correction requests (PLAN.md Phase 16, step 16F).
             cursor.execute("SELECT id,task_id,status,decided_at FROM resume_correction_requests WHERE student_id=%s AND status<>'Open' AND decided_at>UTC_TIMESTAMP()-INTERVAL 30 DAY ORDER BY decided_at DESC LIMIT 100",(account['id'],))
             for row in cursor.fetchall():
@@ -84,6 +90,10 @@ def feed(role,account):
                 year=row.get('graduation_year')
                 add('student-request:'+str(row['id']),'Alumni request' if year else 'Student request',
                     row['name']+(f' (graduated {year}) asked to join as alumni.' if year else ' requested to join your batch.'),'requests','requests.html',row['created_at'],row['class_code'])
+            cursor.execute("SELECT s.id,s.name,al.requested_at,s.class_code FROM student_alumni al JOIN student_accounts s ON s.id=al.student_id JOIN coordinator_batches o ON o.class_code=s.class_code "
+                           "WHERE o.coordinator_id=%s AND al.source='intern' AND al.state='pending' AND s.status='active' ORDER BY al.requested_at DESC LIMIT 100",(account['id'],))
+            for row in cursor.fetchall():
+                add('alumni-intern:'+str(row['id'])+':'+row['requested_at'].isoformat(),'Alumni request',row['name']+' finished the internship and asked for alumni status.','requests','requests.html',row['requested_at'],row['class_code'])
             cursor.execute("SELECT a.id,c.name,p.created_at,c.class_code FROM partner_accounts a JOIN partner_profiles p ON p.account_id=a.id JOIN companies c ON c.id=a.company_id JOIN coordinator_batches o ON o.class_code=c.class_code WHERE o.coordinator_id=%s AND p.status='pending' ORDER BY p.created_at DESC LIMIT 100",(account['id'],))
             for row in cursor.fetchall():
                 add('partner-request:'+str(row['id']),'Partner request',row['name']+' requested a partner link.','requests','requests.html',row['created_at'],row['class_code'])

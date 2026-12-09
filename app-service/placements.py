@@ -11,6 +11,7 @@ from student_resume import Resume, Photo
 from placement_stages import deployed_progress, pipeline
 from localtime import local_date
 from school_settings import SCHOOL
+from audit import record
 
 router = APIRouter()
 # Thesis Chapter 3 sets the default geofence radius (150 m for St. Jude, D4), kept in assets/school.json with the pages.
@@ -93,6 +94,8 @@ def confirm(application_id:int,body:Confirm,account=Depends(coordinator)):
             schedule['site']=dict(lat=application['latitude'],lng=application['longitude'],place='Company worksite',radius=DEFAULT_GEOFENCE_M)
         cursor.execute('INSERT INTO official_placements (student_id,application_id,coordinator_id,schedule,endorsement,acceptance,confirmed_at) VALUES (%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP())',
             (application['student_id'],application_id,account['id'],json.dumps(schedule),body.endorsement.model_dump_json(),body.acceptance.model_dump_json()))
+        record(cursor,application['class_code'],'coordinator',account['id'],application['student_id'],f"placement-{application['student_id']}",
+               f"Confirmed deployment: {application['title']} ({schedule['mode']})")
     return {'ok':True}
 
 

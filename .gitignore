@@ -75,6 +75,7 @@ scripts/check-all.ps1
 app-service/check_api.py
 app-service/e2e_check.py
 app-service/perf_security_check.py
+app-service/attendance_metrics.py
 app-service/dev_accounts.py
 app-service/recover_mysql.py
 ai-service/benchmark.py

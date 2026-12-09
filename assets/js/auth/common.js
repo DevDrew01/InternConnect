@@ -11,7 +11,7 @@ function startSession(user, message){
     if(['student', 'coordinator'].includes(user.role) && user.databaseAccount){
         const users = getUsers();
         const old = users.find(record => record.role === user.role && record.email.toLowerCase() === user.email.toLowerCase()) || {};
-        if(user.role === 'student' && user.status === 'active' && ['intern', 'alumni', 'alumni_pending'].includes(old.status)) user = {...user, status: old.status};
+        if(user.role === 'student' && user.status === 'active') user = {...user, status: user.alumniRequest ? 'alumni_pending' : (old.status === 'intern' ? 'intern' : 'active')};   // the server decides alumni status (PLAN.md 7C)
         const cached = Object.assign({}, old, user);
         delete cached.password;
         saveUsers(users.filter(record => !(record.role === user.role && record.email.toLowerCase() === user.email.toLowerCase())).concat(cached));

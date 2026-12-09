@@ -136,7 +136,7 @@ def public_student(account):
                   avatar=account['avatar'], status=account['status'], databaseAccount=True)
     alumni = account.get('alumni_state')
     if alumni:   # only the server decides who is alumni, and only once the coordinator approved it
-        result.update(graduationYear=account.get('graduation_year'), alumniRequest=alumni == 'pending')
+        result.update(graduationYear=account.get('graduation_year'), alumniRequest=alumni == 'pending', alumniState=alumni)
         if alumni == 'approved' and account['status'] == 'active':
             result['status'] = 'alumni'
     return result

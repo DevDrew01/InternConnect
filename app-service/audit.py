@@ -33,11 +33,32 @@ def resource_label(resource_id):
         return 'Alumni '+value[7:]
     if value.startswith('coordinator-'):
         return 'Coordinator '+value[12:]
+    if value.startswith('resume-code-'):
+        return 'Resume code '+value[12:]
+    if value=='resume-display':
+        return 'Resume lines shown'
+    if value=='resume':
+        return 'Resume'
+    if value=='program-hours':
+        return 'Required hours'
+    if value.startswith('student-'):
+        return 'Intern sign-up '+value[8:]
+    if value.startswith('partner-'):
+        return 'Partner sign-up '+value[8:]
+    if value.startswith('batch-'):
+        return 'Class '+value[6:]
+    if value.startswith('post-'):
+        return 'Posting '+value[5:13]
     return 'Task '+value
 
 
 AUDIT_INSERT=('INSERT INTO audit_events (class_code,actor_role,actor_id,subject_id,resource_id,action,status,created_at) '
               'VALUES (%s,%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP())')
+
+
+def record(cursor, class_code, role, actor_id, subject_id, resource_id, action, status='Success'):
+    """One entry written with the caller's cursor, so a failed audit write rolls the change back too."""
+    cursor.execute(AUDIT_INSERT, (class_code, role, actor_id, subject_id or 0, str(resource_id)[:64], str(action)[:200], status))
 
 
 def record_attendance(cursor, class_code, role, actor_id, student_id, work_date, action, status='Success'):

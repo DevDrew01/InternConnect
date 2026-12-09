@@ -34,7 +34,7 @@ window.syncCoordinatorState = async function(){
     const students = result.students.map(student => {
         const old = users.find(u => u.role === 'student' && u.email.toLowerCase() === student.email.toLowerCase()) || {};
         const record = {...old, ...student};
-        if(student.status === 'active' && ['intern', 'alumni', 'alumni_pending'].includes(old.status)) record.status = old.status;
+        if(student.status === 'active') record.status = student.alumniRequest ? 'alumni_pending' : (old.status === 'intern' ? 'intern' : 'active');   // the server decides alumni status (PLAN.md 7C)
         delete record.password;
         return record;
     });

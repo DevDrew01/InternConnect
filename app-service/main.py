@@ -28,6 +28,7 @@ from reports import router as reports_router
 from resume_bullets import router as resume_bullets_router
 from placement_stages import router as placement_stages_router
 from notifications import router as notifications_router
+import audit
 from audit import router as audit_router
 from vault_letters import router as vault_letters_router
 from alumni import router as alumni_router, INTERN_POSTING, ALUMNI_POSTING, is_alumni, is_internship
@@ -345,14 +346,18 @@ def change_posting(cursor, company_id, posting_id, body):
 @app.post('/api/partner/postings', status_code=201)
 def create_posting(body: Posting, account=Depends(partner)):
     with database() as connection:
-        posting_id = insert_posting(connection.cursor(), account['company_id'], body)
+        cursor = connection.cursor()
+        posting_id = insert_posting(cursor, account['company_id'], body)
+        audit.record(cursor, account['class_code'], 'partner', account['id'], 0, posting_id, f'Posted {body.title}')
     return {'id': posting_id}
 
 
 @app.put('/api/partner/postings/{posting_id}')
 def update_posting(posting_id: str, body: Posting, account=Depends(partner)):
     with database() as connection:
-        change_posting(connection.cursor(), account['company_id'], posting_id, body)
+        cursor = connection.cursor()
+        change_posting(cursor, account['company_id'], posting_id, body)
+        audit.record(cursor, account['class_code'], 'partner', account['id'], 0, posting_id, f'Saved the {body.status} posting {body.title}')
     return {'id': posting_id}
 
 

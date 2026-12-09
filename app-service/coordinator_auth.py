@@ -158,6 +158,8 @@ def create_batch(body: BatchCreate, account=Depends(coordinator)):
             cursor = connection.cursor()
             cursor.execute('INSERT INTO student_batches (code,program,school,theme) VALUES (%s,%s,%s,%s)', (body.code, account['program'], account['school'], account['theme']))
             cursor.execute('INSERT INTO coordinator_batches (class_code,coordinator_id,term,created_at) VALUES (%s,%s,%s,UTC_TIMESTAMP())', (body.code, account['id'], body.term))
+            from audit import record
+            record(cursor, body.code, 'coordinator', account['id'], 0, f'batch-{body.code}', f'Created the class ({body.term})')
     except mysql.connector.IntegrityError as error:
         if error.errno == 1062:
             raise HTTPException(409, 'This class code is already registered.') from None
@@ -169,13 +171,18 @@ def create_batch(body: BatchCreate, account=Depends(coordinator)):
 def update_batch(code: str, body: BatchUpdate, account=Depends(coordinator)):
     with database() as connection:
         cursor = connection.cursor(dictionary=True)
-        owned_batch(cursor, code, account)
+        batch = owned_batch(cursor, code, account)
+        from audit import record
         if body.term is not None:
             if not body.term.strip():
                 raise HTTPException(400, 'Batch name is required.')
             cursor.execute('UPDATE coordinator_batches SET term=%s WHERE class_code=%s', (body.term.strip(), code))
+            if body.term.strip() != batch.get('term'):
+                record(cursor, code, 'coordinator', account['id'], 0, f'batch-{code}', f'Renamed the class to {body.term.strip()}')
         if body.status:
             cursor.execute('UPDATE student_batches SET status=%s WHERE code=%s', (body.status, code))
+            if body.status != batch.get('status'):
+                record(cursor, code, 'coordinator', account['id'], 0, f'batch-{code}', f'Set the class to {body.status}')
     return {'ok': True}
 
 
@@ -219,12 +226,15 @@ def decide_student(code: str, body: Decision, account=Depends(coordinator)):
         if not student or student['status'] != 'pending':
             raise HTTPException(409, 'This request was already handled or is no longer available.')
         graduate = student.get('alumni_state') == 'pending'
+        from audit import record
+        outcome = 'Success' if body.action == 'approve' else 'Deleted'
         if graduate:
             # One decision covers both, so approving a graduate request can never create an intern.
-            from audit import AUDIT_INSERT
-            cursor.execute(AUDIT_INSERT, (code, 'coordinator', account['id'], student['id'], f"alumni-{student['id']}",
-                                          'Approved graduate as alumni' if body.action == 'approve' else 'Rejected graduate sign-up',
-                                          'Success' if body.action == 'approve' else 'Deleted'))
+            record(cursor, code, 'coordinator', account['id'], student['id'], f"alumni-{student['id']}",
+                   'Approved graduate as alumni' if body.action == 'approve' else 'Rejected graduate sign-up', outcome)
+        else:
+            record(cursor, code, 'coordinator', account['id'], student['id'], f"student-{student['id']}",
+                   'Approved intern sign-up' if body.action == 'approve' else 'Rejected intern sign-up', outcome)
         if body.action == 'approve':
             cursor.execute("UPDATE student_accounts SET status='active' WHERE id=%s", (student['id'],))
             if graduate:
