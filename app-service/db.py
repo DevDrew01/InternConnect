@@ -36,12 +36,15 @@ def database():
 RETRY_ERRNOS = {1213, 1205}
 
 
-def retry_transaction(work, attempts=3):
-    """Run work() (which opens its own database() transaction); run it again if MySQL cancelled it for a lock conflict."""
+def retry_transaction(work, attempts=6):
+    """Run work() (which opens its own database() transaction); run it again if MySQL cancelled it for a lock conflict.
+
+    Six tries: with 20 time-ins at the same moment, three tries were once not enough for one intern (2026-12-10).
+    The pauses add up to about a second at most."""
     for attempt in range(1, attempts + 1):
         try:
             return work()
         except mysql.connector.Error as error:
             if error.errno not in RETRY_ERRNOS or attempt == attempts:
                 raise
-            time.sleep(0.02 * attempt + random.random() * 0.05)   # a short, uneven pause so the retries do not collide again
+            time.sleep(0.03 * attempt + random.random() * 0.08)   # a short, uneven pause so the retries do not collide again

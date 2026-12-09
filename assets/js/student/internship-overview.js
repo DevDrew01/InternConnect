@@ -70,6 +70,7 @@ function initStudentInternshipOverview(me, mine, myTasks, mySub, renderNotifs){
             const subtitle = ov.children[0].querySelector('p');
             if(subtitle) subtitle.textContent = 'Your job search at a glance.';
         }
+        if(me.status === 'alumni') stats[1]?.classList.add('hidden');   // alumni submit no classwork (PLAN.md 7B/7C)
         if(stats[0]){ const pct = Math.min(100, Math.round((p.hours || 0) / REQUIRED_HOURS * 100)); stats[0].querySelector('.text-lg').innerHTML = (p.hours || 0) + ' <span class="text-[12px] font-medium text-slate-400">/ ' + REQUIRED_HOURS + ' hrs</span>'; stats[0].querySelector('.bg-sky-600').style.width = pct + '%'; }
         if(stats[1]) stats[1].querySelector('.text-2xl').textContent = myTasks().filter(t => t.status === 'open' && !['Pending Review', 'Verified'].includes(mySub(t.id).status)).length;
         if(stats[2]){ const open = myJobApps(me).filter(a => JOB_OPEN.includes(jobAppStatus(a, me))); stats[2].querySelector('.text-2xl').textContent = open.length + (['Applied', 'Endorsed', 'Accepted'].includes(p.status) && !open.some(a => a.company === p.company) ? 1 : 0); }

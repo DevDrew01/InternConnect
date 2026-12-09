@@ -27,7 +27,8 @@ SKILL_ALIASES = {
     'visual basic': 'Microsoft Visual Basic', 'java': 'Oracle Java', 'autocad': 'Autodesk AutoCAD',
     'quickbooks': 'Intuit QuickBooks', 'photoshop': 'Adobe Photoshop', 'illustrator': 'Adobe Illustrator',
     'premiere pro': 'Adobe Premiere Pro', 'indesign': 'Adobe InDesign',
-    'js': 'JavaScript', 'node': 'Node.js', 'nodejs': 'Node.js', 'node js': 'Node.js', 'vue': 'Vue.js', 'vuejs': 'Vue.js',
+    'js': 'JavaScript', 'java script': 'JavaScript', '.net': 'Microsoft .NET Framework', 'dotnet': 'Microsoft .NET Framework',
+    'visual studio': 'Microsoft Visual Studio', 'asp.net': 'Microsoft ASP.NET', 'node': 'Node.js', 'nodejs': 'Node.js', 'node js': 'Node.js', 'vue': 'Vue.js', 'vuejs': 'Vue.js',
     'reactjs': 'React', 'react.js': 'React', 'react js': 'React',
     'sql': 'Structured query language SQL', 'html': 'Hypertext markup language HTML', 'html5': 'Hypertext markup language HTML',
     'css': 'Cascading style sheets CSS', 'css3': 'Cascading style sheets CSS',
@@ -73,7 +74,7 @@ def _canonical(skill: str, exact: dict[str, str], aliases: dict[str, str], acron
         return exact[key]
     if key in aliases:
         return aliases[key]
-    first, _, rest = key.partition(' ')
+    first, _, rest = re.sub(r'^ms-', 'ms ', key).partition(' ')   # "MS-Excel" is written like "MS Excel"
     if first in VENDOR_SHORT_FORMS and rest:
         longer = _lookup_key(VENDOR_SHORT_FORMS[first] + ' ' + rest)
         if longer in exact:

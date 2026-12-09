@@ -101,7 +101,7 @@ function currentCoordinator(){ return getJSON('ic_session', null) || {}; }
 
 function alumniRequestCard(req){
     const date = req.requestedAt ? new Date(req.requestedAt).toLocaleString([], {month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit'}) : '—';
-    return `<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex items-center justify-between gap-4" data-alumni-request-email="${esc(req.email)}"${req.id ? ` data-alumni-id="${esc(String(req.id))}"` : ''}>
+    return `<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex items-center justify-between gap-4" data-alumni-request-email="${esc(req.email)}"${req.id ? ` data-alumni-id="${esc(String(req.id))}" data-alumni-name="${esc(req.studentName || req.email)}"` : ''}>
       <div class="flex items-center gap-3 min-w-0">
         <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[12px] font-semibold flex-shrink-0">${esc((req.studentName || '?').split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</div>
         <div class="min-w-0">
@@ -200,7 +200,7 @@ document.addEventListener('click', async (e) => {
     if(approve || reject){
         const card = (approve || reject).closest('[data-alumni-request-email]');
         if(reject && card && !await askConfirm('Reject this alumni request? The student stays an intern.')) return;
-        if(card && card.dataset.alumniId) processDatabaseAlumniRequest(card.dataset.alumniId, card.querySelector('.font-semibold')?.textContent || 'The intern', approve ? 'approve' : 'reject');
+        if(card && card.dataset.alumniId) processDatabaseAlumniRequest(card.dataset.alumniId, card.dataset.alumniName || 'The intern', approve ? 'approve' : 'reject');
         else if(card) processAlumniRequest(card.dataset.alumniRequestEmail, approve ? 'approve' : 'reject');
     }
 });
