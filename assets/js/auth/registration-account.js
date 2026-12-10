@@ -1,8 +1,10 @@
 // Last page for every role: email, password and confirmation code. The account is created from this page,
 // so the password only ever exists in this page's fields and the request, never in browser storage.
 
-// Temporary confirmation code until real emailed codes exist (PLAN.md D12).
-const REGISTRATION_TEST_CODE = '123456';
+// Emailed confirmation codes come from the app API (app-service/email_codes.py, PLAN.md D12). The server says whether
+// it asks for one (IC_EMAIL_MODE) and whether coordinators need a sign-up key. Until it answers, assume both.
+let EMAIL_SETTINGS = {required: true, mode: 'smtp', coordinatorKey: currentRole() === 'coordinator'};
+let EMAIL_TOKEN = null;   // {email, token} once the code was checked, so a later sign-up error does not need a new code
 // What each role must have filled on the earlier pages before an account can be created.
 const REQUIRED_DRAFT = {student: ['BatchCode', 'FirstName', 'LastName', 'StudentNumber'],
     partnercompany: ['BatchCode', 'FirstName', 'LastName', 'CompanyName', 'Industry'],
@@ -54,8 +56,15 @@ function updateSchoolEmailNote(){
 function updateCodeFields(){
     const code = document.getElementById('regCode');
     const data = registrationEmailData();
-    const sent = !registrationEmailError(data.Email) && getDraft().CodeSentTo === data.Email.toLowerCase();
+    const sent = !EMAIL_SETTINGS.required || (!registrationEmailError(data.Email) && getDraft().CodeSentTo === data.Email.toLowerCase());
     document.getElementById('sendCodeBtn').textContent = sent ? 'Sign up' : 'Send Code';
+    if(!EMAIL_SETTINGS.required){
+        document.getElementById('regCodeFields').classList.add('hidden');
+        document.getElementById('resendCodeLink').classList.add('hidden');
+        code.disabled = true;
+        updateSchoolEmailNote();
+        return;
+    }
     document.getElementById('regCodeFields').classList.toggle('hidden', !sent);
     document.getElementById('resendCodeLink').classList.toggle('hidden', !sent);
     code.disabled = !sent;
@@ -78,23 +87,40 @@ on('regCode', 'input', function(){ saveDraft({SentCode: this.value.trim()}); });
     if(!document.getElementById('regCode').disabled && draft.SentCode) document.getElementById('regCode').value = draft.SentCode;
 })();
 window.addEventListener('pageshow', updateCodeFields);
+(async function readEmailSettings(){
+    try{ EMAIL_SETTINGS = await window.ICAuthApi.emailCodeMode(); }catch(error){ /* keep asking for a code: the server decides */ }
+    document.getElementById('regSignupKeyFields')?.classList.toggle('hidden', !(currentRole() === 'coordinator' && EMAIL_SETTINGS.coordinatorKey));
+    updateCodeFields();
+})();
 
 onSignupBack(() => { saveDraft(registrationEmailData()); signupBack(); });
 
-function sendRegistrationCode(){
+async function sendRegistrationCode(){
     const data = registrationEmailData();
     const error = registrationEmailError(data.Email);
     showStep3Error(error);
     if(error) return;
-    saveDraft({...data, CodeSentTo: data.Email.toLowerCase(), SentCode: ''});
-    updateCodeFields();
-    showToast('Testing: use confirmation code ' + REGISTRATION_TEST_CODE + ' for ' + data.Email + '.', 'info');
-    document.getElementById('regCode').focus();
+    const button = document.getElementById('sendCodeBtn');
+    if(button.disabled) return;
+    button.disabled = true;
+    try{
+        const answer = await window.ICAuthApi.sendEmailCode(data.Email);
+        if(answer && answer.required === false){ EMAIL_SETTINGS = {...EMAIL_SETTINGS, required: false}; updateCodeFields(); return; }
+        saveDraft({...data, CodeSentTo: data.Email.toLowerCase(), SentCode: ''});
+        EMAIL_TOKEN = null;
+        updateCodeFields();
+        showToast(answer && answer.mode === 'console'
+            ? 'Local mode: the 6-digit code for ' + data.Email + ' is shown in the app API window.'
+            : 'We emailed a 6-digit code to ' + data.Email + '. It works for ' + ((answer && answer.minutes) || 15) + ' minutes.', 'info');
+        document.getElementById('regCode').focus();
+    }catch(failure){
+        showStep3Error(failure.status ? failure.message : "Couldn't send the code right now. Check your connection and try again.");
+    }finally{ button.disabled = false; }
 }
 on('resendCodeLink', 'click', sendRegistrationCode);
 on('sendCodeBtn', 'click', () => {
     const data = registrationEmailData();
-    if(!registrationEmailError(data.Email) && getDraft().CodeSentTo === data.Email.toLowerCase()) createAccount();
+    if(!EMAIL_SETTINGS.required || (!registrationEmailError(data.Email) && getDraft().CodeSentTo === data.Email.toLowerCase())) createAccount();
     else sendRegistrationCode();
 });
 
@@ -106,7 +132,17 @@ function accountPayload(draft, email, password){
         graduationYear: Number(draft.GraduationYear), consent: !!document.getElementById('regConsent')?.checked};
     if(role === 'student') return {...base, studentNumber: draft.StudentNumber, classCode: draft.BatchCode};
     if(role === 'partnercompany') return {...base, classCode: draft.BatchCode, company: draft.CompanyName, category: draft.Industry};
-    return {...base, classCode: draft.ClassCode, program: draft.Program, school: draft.SchoolName, theme: draft.theme || 'sky'};
+    return {...base, classCode: draft.ClassCode, program: draft.Program, school: draft.SchoolName, theme: draft.theme || 'sky',
+        signupKey: document.getElementById('regSignupKey')?.value.trim() || ''};
+}
+
+// The one-time email token for this address: reuses one already checked, otherwise checks the typed code.
+async function confirmedEmailToken(email){
+    if(!EMAIL_SETTINGS.required) return '';
+    if(EMAIL_TOKEN && EMAIL_TOKEN.email === email.toLowerCase()) return EMAIL_TOKEN.token;
+    const answer = await window.ICAuthApi.verifyEmailCode(email, document.getElementById('regCode').value.trim());
+    EMAIL_TOKEN = {email: email.toLowerCase(), token: answer.emailToken || ''};
+    return EMAIL_TOKEN.token;
 }
 
 async function createAccount(){
@@ -120,23 +156,33 @@ async function createAccount(){
     if(emailError) return showStep3Error(emailError);
     const password = document.getElementById('regPassword').value;
     const mismatch = !password || password !== document.getElementById('regPasswordConfirm').value;
-    const codeValid = document.getElementById('regCode').value.trim() === REGISTRATION_TEST_CODE;
+    const typedCode = document.getElementById('regCode').value.trim();
+    const codeValid = !EMAIL_SETTINGS.required || (EMAIL_TOKEN && EMAIL_TOKEN.email === email.Email.toLowerCase()) || /^\d{6}$/.test(typedCode);
     document.getElementById('regPasswordMismatch').classList.toggle('hidden', !mismatch);
     const codeError = document.getElementById('codeError');
-    codeError.textContent = 'Incorrect confirmation code. For testing, enter ' + REGISTRATION_TEST_CODE + '.';
-    codeError.classList.toggle('hidden', codeValid);
+    codeError.textContent = 'Enter the 6-digit code sent to your email.';
+    codeError.classList.toggle('hidden', !!codeValid);
     if(!passwordRequirements(password).every(([met]) => met))
         return showStep3Error('Password must be at least 8 characters and include an uppercase letter, lowercase letter, number, and special character.');
     showStep3Error('');
     if(mismatch || !codeValid) return;
     if(draft.Alumni && !document.getElementById('regConsent')?.checked) return showStep3Error('Agree to the data privacy notice to continue.');
+    if(role === 'coordinator' && EMAIL_SETTINGS.coordinatorKey && !document.getElementById('regSignupKey')?.value.trim())
+        return showStep3Error('Enter the coordinator sign-up key.');
 
     const button = document.getElementById('sendCodeBtn');
     if(button.disabled) return;
     button.disabled = true;
     try{
         const api = {student: window.ICStudentApi, coordinator: window.ICCoordinatorApi, partnercompany: window.ICPostingApi}[role];
-        await (draft.Alumni ? api.registerAlumni : api.register)(accountPayload(draft, email, password));
+        let emailToken;
+        try{ emailToken = await confirmedEmailToken(email.Email); }
+        catch(failure){
+            codeError.textContent = failure.status ? failure.message : "Couldn't check the code right now. Try again.";
+            codeError.classList.remove('hidden');
+            return;
+        }
+        await (draft.Alumni ? api.registerAlumni : api.register)({...accountPayload(draft, email, password), emailToken});
         sessionStorage.removeItem('ic_reg');
         localStorage.setItem('ic_login_role', role);
         const done = {student: draft.Alumni ? 'Account created. Your coordinator must check your school records before you can sign in.'

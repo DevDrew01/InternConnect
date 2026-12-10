@@ -61,6 +61,7 @@ class AlumniRegistration(StudentRegistration):
 
 @router.post('/api/auth/alumni/register', status_code=201, dependencies=[Depends(signup_rate)])
 def register(body: AlumniRegistration):
+    import email_codes
     # A separate route on purpose: an older server answers 404 instead of silently creating an intern.
     encoded = hash_password(body.password)
     try:
@@ -71,6 +72,7 @@ def register(body: AlumniRegistration):
             batch = cursor.fetchone()
             if not batch:
                 raise HTTPException(400, NO_COORDINATOR)
+            email_codes.consume(cursor, body.email, body.emailToken)   # the owner proved they read this email (D12)
             cursor.execute('INSERT INTO student_accounts (email,password_hash,name,student_number,class_code,school_email,personal_email,avatar,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP())',
                            (body.email, encoded, body.name, body.studentNumber, batch['code'], body.schoolEmail, body.personalEmail, body.avatar))
             cursor.execute("INSERT INTO student_alumni (student_id,source,state,graduation_year,requested_at) VALUES (%s,'graduate','pending',%s,UTC_TIMESTAMP())",

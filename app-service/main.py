@@ -39,10 +39,13 @@ from resume_corrections import router as resume_corrections_router
 from resume_display import router as resume_display_router
 from program_hours import router as program_hours_router
 from report_checks import router as report_checks_router
+import production
+from email_codes import router as email_codes_router
 
 # Development conveniences (any localhost origin, the interactive API pages) stay off unless IC_ENV=development,
 # so a server that sets nothing is the safe one. start-local.cmd sets it for local work.
 DEVELOPMENT = os.getenv('IC_ENV', '').strip().lower() == 'development'
+production.check_or_stop()  # IC_ENV=production refuses to start with an unsafe or incomplete setup
 log = logging.getLogger('internconnect.app')
 app = FastAPI(title='InternConnect App API', **({} if DEVELOPMENT else {'docs_url': None, 'redoc_url': None, 'openapi_url': None}))
 app.include_router(student_router)
@@ -70,6 +73,7 @@ app.include_router(resume_corrections_router)
 app.include_router(resume_display_router)
 app.include_router(program_hours_router)
 app.include_router(report_checks_router)
+app.include_router(email_codes_router)
 app.add_middleware(CORSMiddleware,
     allow_origins=[x.strip() for x in os.getenv('IC_APP_ALLOWED_ORIGINS', '').split(',') if x.strip()],
     allow_origin_regex=r'^https?://(localhost|127\.0\.0\.1)(:\d+)?$' if DEVELOPMENT else None,
@@ -186,7 +190,7 @@ def health():
         for table in ('audit_events', 'companies', 'partner_accounts', 'posting_sessions', 'job_postings',
                       'student_batches', 'student_accounts', 'student_sessions',
                       'coordinator_accounts', 'coordinator_batches', 'coordinator_sessions',
-                      'login_attempts', 'partner_profiles', 'student_resumes', 'internship_applications', 'official_placements', 'student_attendance', 'attendance_holidays', 'attendance_absences', 'attendance_attempts', 'classwork_tasks', 'narrative_reports', 'resume_drafts', 'resume_bullets', 'resume_bullet_seals', 'resume_skipped', 'resume_bullet_checks', 'resume_codes', 'resume_bullet_corrections', 'resume_correction_requests', 'resume_bullet_display', 'program_settings', 'notification_receipts', 'vault_letters', 'student_alumni', 'vault_verifications', 'placement_completions', 'company_agreements', 'managed_companies', 'vault_change_requests'):
+                      'login_attempts', 'partner_profiles', 'student_resumes', 'internship_applications', 'official_placements', 'student_attendance', 'attendance_holidays', 'attendance_absences', 'attendance_attempts', 'classwork_tasks', 'narrative_reports', 'resume_drafts', 'resume_bullets', 'resume_bullet_seals', 'resume_skipped', 'resume_bullet_checks', 'resume_codes', 'resume_bullet_corrections', 'resume_correction_requests', 'resume_bullet_display', 'program_settings', 'notification_receipts', 'vault_letters', 'student_alumni', 'vault_verifications', 'placement_completions', 'company_agreements', 'managed_companies', 'vault_change_requests', 'email_codes'):
             cursor.execute(f'SELECT * FROM {table} LIMIT 0')
             cursor.fetchall()
     return {'status': 'ok', 'database': 'mysql'}

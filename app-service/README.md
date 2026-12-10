@@ -174,6 +174,25 @@ Every API answer carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DE
 
 Counted per network address in the server memory (they reset when the API restarts). Sign-ups: `IC_SIGNUP_LIMIT` per 10 minutes (default 40, set high enough for a class signing up on one school network). Failed sign-ins: `IC_LOGIN_FAILURE_LIMIT` per 10 minutes (default 30), in addition to the per-email lockout of 5 failures. The public postings list allows 120 requests per 10 minutes. Requests larger than `IC_MAX_REQUEST_BYTES` (default 4,700,000, a little above two 2 MB signed scans) are refused with 413 before they are read. Behind a reverse proxy every visitor shares the proxy address unless uvicorn runs with `--proxy-headers` and the proxy is trusted; set this up before deployment. Dates shown to people use the Philippine calendar (`localtime.py`).
 
+## Running on a server (Phase 13)
+
+Step-by-step guide, nginx site, services, settings example, database accounts and backups: `deploy/README.md`.
+
+- `IC_ENV=production` makes the API refuse to start until the setup is safe (`production.py`): a random `IC_CAPTURE_SECRET`
+  of 32+ characters, a database account other than root, https-only `IC_APP_ALLOWED_ORIGINS`, `IC_TRUSTED_PROXIES`,
+  `IC_EMAIL_MODE=smtp` with `IC_SMTP_HOST` and `IC_SMTP_FROM`, and `IC_COORDINATOR_SIGNUP_KEY`.
+- Behind nginx, limits count the visitor's address from `X-Forwarded-For`, trusted only from the addresses in
+  `IC_TRUSTED_PROXIES` (`student_auth.client_address`).
+- Emailed sign-up codes (`email_codes.py`, table `email_codes`, needs `manage.py init`): `POST /api/auth/email-code` sends a
+  6-digit code (15 minutes, 5 tries, one a minute and five an hour per email, 20 per 10 minutes per address),
+  `POST /api/auth/email-code/verify` returns a one-time token (30 minutes) that every sign-up route uses up in its own
+  transaction. `IC_EMAIL_MODE`: `smtp` (`IC_SMTP_HOST`, `IC_SMTP_PORT` 587 STARTTLS or 465 SSL, `IC_SMTP_USER`,
+  `IC_SMTP_PASSWORD`, `IC_SMTP_FROM`), `console` (the code is written to the API window; `start-local.cmd` sets it), or off
+  when unset (no code asked; automated checks only). Only hashes are stored.
+- Coordinator sign-up key: with `IC_COORDINATOR_SIGNUP_KEY` set, the coordinator sign-up page asks for it and the API
+  refuses a wrong one (403). `manage.py deactivate-coordinator --email ...` stops a coordinator signing in, ends their
+  sessions and closes their classes to new sign-ups; `reactivate-coordinator` undoes it. Both are audited per class.
+
 ## Other-party approval in the vault
 
 Run `manage.py init` (adds `vault_change_requests`) and restart the API. The uploader may replace or delete their own file. The other side (coordinator or company) uses **Request edit** or **Request delete**; the first side sees **Approve** and **Decline** and gets a notification. An approved delete happens at once (letters of a confirmed placement are still kept). An approved edit lets the requester replace the file one time; that replacement belongs to them, so a partner's replacement waits for the coordinator's verification. A signed agreement is never edited, only deleted: a company asking to delete its verified agreement needs the coordinator's approval. Declined requests can be asked again.

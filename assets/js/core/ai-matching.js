@@ -16,7 +16,10 @@
   ]);
 
   function apiBase() {
-    return String(root.IC_AI_API_BASE || 'http://127.0.0.1:8000').replace(/\/$/, '');
+    // Same rule as postings-api.js: on an HTTPS server the AI service sits behind the same address at /ai-api.
+    const place = typeof location !== 'undefined' ? location : null;
+    const fallback = place && place.protocol === 'https:' ? '/ai-api' : 'http://' + ((place && place.hostname) || '127.0.0.1') + ':8000';
+    return String(root.IC_AI_API_BASE || fallback).replace(/\/$/, '');
   }
 
   async function rankJobs(studentSkills, postings) {

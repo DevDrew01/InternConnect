@@ -22,7 +22,11 @@
   root.ICAuthApi = {
     login: (email, password) => request('/api/auth/login', {method:'POST', body:JSON.stringify({email, password})}),
     // Sign-up page 1: is this class code open? Returns only program, school, theme and coordinator name.
-    classCode: (code, role) => request('/api/auth/class-code/' + encodeURIComponent(code) + '?role=' + encodeURIComponent(role || 'student'))
+    classCode: (code, role) => request('/api/auth/class-code/' + encodeURIComponent(code) + '?role=' + encodeURIComponent(role || 'student')),
+    // Emailed sign-up codes (app-service/email_codes.py, D12).
+    emailCodeMode: () => request('/api/auth/email-code/mode'),
+    sendEmailCode: email => request('/api/auth/email-code', {method:'POST', body:JSON.stringify({email})}),
+    verifyEmailCode: (email, code) => request('/api/auth/email-code/verify', {method:'POST', body:JSON.stringify({email, code})})
   };
   root.ICPostingApi = {
     me: () => request('/api/partner/me'),

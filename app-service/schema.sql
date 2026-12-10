@@ -225,3 +225,10 @@ CREATE TABLE IF NOT EXISTS vault_letters (
  updated_at DATETIME NOT NULL, UNIQUE KEY student_company_letter(company_id,student_id,kind),
  FOREIGN KEY(company_id) REFERENCES companies(id), FOREIGN KEY(student_id) REFERENCES student_accounts(id)
 ) ENGINE=InnoDB;
+-- Emailed sign-up codes (email_codes.py, PLAN.md D12). Only hashes of codes and tokens are kept.
+CREATE TABLE IF NOT EXISTS email_codes (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, email VARCHAR(254) NOT NULL, code_hash CHAR(64) NOT NULL,
+ attempts INT NOT NULL DEFAULT 0, sent_at DATETIME NOT NULL, expires_at DATETIME NOT NULL,
+ token_hash CHAR(64) NULL, token_expires_at DATETIME NULL, used_at DATETIME NULL,
+ INDEX email_codes_email (email, sent_at), UNIQUE KEY email_codes_token (token_hash)
+) ENGINE=InnoDB;

@@ -1,4 +1,6 @@
 """Coordinator identities and ownership of batches and student join requests."""
+import os
+import secrets
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from session_cookies import session_token, clear_session
 from pydantic import BaseModel, Field, field_validator
@@ -27,6 +29,9 @@ class CoordinatorRegistration(RegistrationProfile):
     program: str = Field(min_length=1, max_length=150)   # a coordinator's batch takes its program from here
     school: str = Field(min_length=1, max_length=200)
     theme: str = Field(default='sky', pattern=r'^(sky|emerald|rose)$')
+    # Asked for when the server sets IC_COORDINATOR_SIGNUP_KEY (required in production): only people the school gave it
+    # to can open a coordinator account and a class.
+    signupKey: str = Field(default='', max_length=200)
 
     @field_validator('school', 'program')
     @classmethod
@@ -34,6 +39,28 @@ class CoordinatorRegistration(RegistrationProfile):
         if not value.strip():
             raise ValueError('School is required.' if info.field_name == 'school' else 'Program is required.')
         return plain_text(value.strip())
+
+
+def set_coordinator_active(cursor, email, active):
+    """manage.py deactivate-coordinator / reactivate-coordinator (PLAN.md Phase 13). A deactivated coordinator cannot sign
+    in, their sessions end at once, and their classes accept no new sign-ups (open_batch needs an active coordinator).
+    No record is removed except their open sessions; each change is in the audit trail of each of their classes."""
+    cursor.execute('SELECT id,name,status FROM coordinator_accounts WHERE email=%s FOR UPDATE', (email.strip().lower(),))
+    found = cursor.fetchone()
+    if not found:
+        raise ValueError('No coordinator found for this email.')
+    wanted, current = ('active', 'inactive') if active else ('inactive', 'active')
+    if found['status'] != current:
+        raise ValueError(f"This coordinator is {found['status']}, so they cannot be {'reactivated' if active else 'deactivated'}.")
+    cursor.execute('UPDATE coordinator_accounts SET status=%s WHERE id=%s', (wanted, found['id']))
+    if not active:
+        cursor.execute('DELETE FROM coordinator_sessions WHERE account_id=%s', (found['id'],))
+    from audit import record
+    cursor.execute('SELECT class_code FROM coordinator_batches WHERE coordinator_id=%s', (found['id'],))
+    for row in cursor.fetchall():
+        record(cursor, row['class_code'], 'system', 0, 0, f"coordinator-{found['id']}",
+               ('Reactivated' if active else 'Deactivated') + f" coordinator {found['name']} (server command)")
+    return found['name']
 
 
 def reject_pending(cursor, email):
@@ -106,11 +133,16 @@ def owned_batch(cursor, code, account):
 
 @router.post('/api/auth/coordinator/register', status_code=201, dependencies=[Depends(signup_rate)])
 def register(body: CoordinatorRegistration):
+    import email_codes
+    expected = os.getenv('IC_COORDINATOR_SIGNUP_KEY', '')
+    if expected and not secrets.compare_digest(body.signupKey.strip().encode(), expected.encode()):
+        raise HTTPException(403, 'The coordinator sign-up key is wrong. Ask the system administrator for it.')
     encoded = hash_password(body.password)
     try:
         with database() as connection:
             cursor = connection.cursor()
-            # No approval step (the user removed it on 2026-11-30): whoever completes this form is a coordinator.
+            # No approval step (the user removed it on 2026-11-30); the sign-up key above decides who may sign up.
+            email_codes.consume(cursor, body.email, body.emailToken)   # the owner proved they read this email (D12)
             cursor.execute('INSERT INTO coordinator_accounts (email,password_hash,name,program,school,theme,school_email,personal_email,avatar,status,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,\'active\',UTC_TIMESTAMP())',
                            (body.email, encoded, body.name, body.program, body.school, body.theme, body.schoolEmail, body.personalEmail, body.avatar))
             account_id = cursor.lastrowid

@@ -97,8 +97,23 @@ class LookupLimiter:
             hits.append(now)
 
 
+def trusted_proxies():
+    return {item.strip() for item in os.getenv('IC_TRUSTED_PROXIES', '').split(',') if item.strip()}
+
+
 def client_address(request):
-    return request.client.host if request and request.client else 'unknown'
+    """The visitor's address. Behind a reverse proxy named in IC_TRUSTED_PROXIES, the last address in X-Forwarded-For
+    that is not one of those proxies; a visitor cannot fake it because the proxy appends the real one at the end."""
+    if not request or not request.client:
+        return 'unknown'
+    address = request.client.host
+    proxies = trusted_proxies()
+    if address in proxies:
+        chain = [item.strip() for item in (request.headers.get('x-forwarded-for') or '').split(',') if item.strip()]
+        for hop in reversed(chain):
+            if hop not in proxies:
+                return hop
+    return address
 
 
 lookup_limiter = LookupLimiter()
@@ -152,6 +167,8 @@ class RegistrationProfile(BaseModel):
     schoolEmail: str = Field(default='', max_length=254)
     personalEmail: str = Field(default='', max_length=254)
     avatar: str = Field(default='', max_length=100000)
+    # One-time token from /api/auth/email-code/verify (email_codes.py); ignored when IC_EMAIL_MODE is off.
+    emailToken: str = Field(default='', max_length=200)
 
     @field_validator('email', 'schoolEmail', 'personalEmail')
     @classmethod
@@ -203,6 +220,7 @@ class StudentRegistration(RegistrationProfile):
 
 @router.post('/register', status_code=201, dependencies=[Depends(signup_rate)])
 def register(body: StudentRegistration):
+    import email_codes
     # Hash before opening a transaction; never store a plaintext password.
     encoded = hash_password(body.password)
     try:
@@ -211,6 +229,7 @@ def register(body: StudentRegistration):
             # The class code decides the program, so a mismatch can no longer stop the sign-up.
             if not open_batch(cursor, body.classCode, lock=True):
                 raise HTTPException(400, CLOSED_CODE)
+            email_codes.consume(cursor, body.email, body.emailToken)   # the owner proved they read this email (D12)
             cursor.execute('INSERT INTO student_accounts (email,password_hash,name,student_number,class_code,school_email,personal_email,avatar,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP())',
                            (body.email, encoded, body.name, body.studentNumber, body.classCode, body.schoolEmail, body.personalEmail, body.avatar))
     except mysql.connector.IntegrityError as error:

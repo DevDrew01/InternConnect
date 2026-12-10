@@ -28,6 +28,8 @@ def main():
         for name, _, args in SERVICES:
             # These servers listen on 127.0.0.1 only, so they run in development mode unless IC_ENV says otherwise.
             env = {**os.environ, 'IC_ENV': os.environ.get('IC_ENV') or 'development'}
+            # Sign-up codes are printed in this window instead of emailed (app-service/email_codes.py).
+            env.setdefault('IC_EMAIL_MODE', 'console')
             processes.append((name, subprocess.Popen([sys.executable, '-B', *args], cwd=ROOT, env=env)))
         print('Starting InternConnect. Open http://127.0.0.1:5500/pages/auth/login.html after the APIs report ready.\nKeep this window open. Press Ctrl+C to stop all three services.', flush=True)
         while True:

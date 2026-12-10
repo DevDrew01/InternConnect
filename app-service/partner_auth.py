@@ -59,6 +59,7 @@ class PartnerRegistration(RegistrationProfile):
 
 @router.post('/api/auth/partner/register', status_code=201, dependencies=[Depends(signup_rate)])
 def register(body: PartnerRegistration):
+    import email_codes
     encoded = hash_password(body.password)
     try:
         with database() as connection:
@@ -66,6 +67,7 @@ def register(body: PartnerRegistration):
             # Partners are approved by the batch's coordinator, so the batch must have an approved one.
             if not open_batch(cursor, body.classCode, need_coordinator=True, lock=True):
                 raise HTTPException(400, CLOSED_CODE)
+            email_codes.consume(cursor, body.email, body.emailToken)   # the owner proved they read this email (D12)
             cursor.execute('INSERT INTO companies (name,class_code) VALUES (%s,%s) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)', (body.company, body.classCode))
             company_id = cursor.lastrowid
             cursor.execute('INSERT INTO partner_accounts (email,name,password_hash,company_id) VALUES (%s,%s,%s,%s)', (body.email, body.name, encoded, company_id))

@@ -21,6 +21,9 @@ def main():
     approve_coordinator.add_argument('--email', required=True)
     reject_coordinator = commands.add_parser('reject-coordinator', help='remove a coordinator sign-up that was never approved')
     reject_coordinator.add_argument('--email', required=True)
+    for name, text in (('deactivate-coordinator', 'stop a coordinator from signing in and close their sessions'),
+                       ('reactivate-coordinator', 'let a deactivated coordinator sign in again')):
+        commands.add_parser(name, help=text).add_argument('--email', required=True)
     commands.add_parser('verify-resume', help='check every approved resume bullet against its hash')
     commands.add_parser('seal-resume-bullets', help='one time: seal bullets approved before sealing existed')
     assign = commands.add_parser('assign-batch')
@@ -100,6 +103,15 @@ def main():
                 raise SystemExit('No pending or active coordinator found for this email.')
             cursor.execute("UPDATE coordinator_accounts SET status='active' WHERE email=%s AND status='pending'", (args.email.strip().lower(),))
         print(f'Coordinator approved: {found[1]} ({found[2]}). They can now sign in.')
+        return
+    if args.command in ('deactivate-coordinator', 'reactivate-coordinator'):
+        from coordinator_auth import set_coordinator_active
+        try:
+            with database() as connection:
+                name = set_coordinator_active(connection.cursor(dictionary=True), args.email, args.command == 'reactivate-coordinator')
+        except ValueError as error:
+            raise SystemExit(str(error)) from None
+        print(f"Coordinator {'reactivated' if args.command == 'reactivate-coordinator' else 'deactivated'}: {name}.")
         return
     if args.command == 'reject-coordinator':
         from coordinator_auth import reject_pending

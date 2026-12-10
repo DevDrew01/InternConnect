@@ -68,6 +68,10 @@
                         <input id="regPasswordConfirm" type="password" autocomplete="new-password" placeholder="••••••••" class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
                     </div>
                     <p id="regPasswordMismatch" class="hidden text-[11.5px] text-red-600"><i class="fa-solid fa-circle-exclamation mr-1"></i>Passwords do not match.</p>
+                    <div id="regSignupKeyFields" class="hidden">
+                        <label for="regSignupKey" class="text-[12px] font-medium text-slate-600 block mb-1">Coordinator Sign-up Key <span class="text-red-500">*</span></label>
+                        <input id="regSignupKey" type="password" autocomplete="off" placeholder="Given to you by the system administrator" class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
+                    </div>
                     <div id="regCodeFields" class="hidden">
                         <label for="regCode" class="text-[12px] font-medium text-slate-600 block mb-1">Email Confirmation <span class="text-red-500">*</span></label>
                         <input id="regCode" type="text" inputmode="numeric" autocomplete="one-time-code" disabled placeholder="Enter the 6-digit code" class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
@@ -107,8 +111,8 @@
 <script src="../../assets/js/core/school.js?v=20261205-school"></script>
 <script src="../../assets/js/auth/common.js?v=20261210-alumni"></script>
 <script src="../../assets/js/auth/signup-progress.js?v=20261128-back"></script>
-<script src="../../assets/js/core/postings-api.js?v=20261210-alumni"></script>
+<script src="../../assets/js/core/postings-api.js?v=20261210-deploy"></script>
 <script src="../../assets/js/auth/password-ui.js?v=20261126-signup2"></script>
-<script src="../../assets/js/auth/registration-account.js?v=20261130-open"></script>
+<script src="../../assets/js/auth/registration-account.js?v=20261210-deploy"></script>
 </body>
 </html>
