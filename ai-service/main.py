@@ -18,6 +18,7 @@ from onet_import import TABLE_COLUMNS
 from onet_occupations import OccupationCatalog
 from onet_skills import ONET_DATA_DIR
 from careers import profile_text, rank_careers
+from privacy import clean_skills, remove_identifiers
 from resume_drafting import METHOD as DRAFT_METHOD, build_skill_index, new_skills, review_report
 
 
@@ -61,7 +62,7 @@ class MatchRequest(BaseModel):
     @field_validator('student_skills', 'required_skills')
     @classmethod
     def trim_and_check_skills(cls, skills: list[str]) -> list[str]:
-        cleaned = [skill.strip() for skill in skills if skill.strip()]
+        cleaned = clean_skills(skills)   # no identifiers reach the model (D15)
         if not cleaned:
             raise ValueError('Provide at least one non-empty skill.')
         return cleaned
@@ -75,10 +76,17 @@ class CareerRequest(BaseModel):
     @field_validator('student_skills')
     @classmethod
     def valid_skills(cls,value):
-        cleaned=list(dict.fromkeys(skill.strip() for skill in value if skill.strip()))
-        if not cleaned or any(len(skill)>200 for skill in cleaned):
+        if any(len(skill.strip())>200 for skill in value):
+            raise ValueError('Provide saved resume skills of up to 200 characters each.')
+        cleaned=clean_skills(value)   # no identifiers reach the model (D15)
+        if not cleaned:
             raise ValueError('Provide saved resume skills of up to 200 characters each.')
         return cleaned
+
+    @field_validator('resume_context')
+    @classmethod
+    def context_without_identifiers(cls,value):
+        return remove_identifiers(value)
 
 
 _career_index = None
@@ -174,7 +182,7 @@ class PostingMatch(BaseModel):
     @field_validator('required_skills')
     @classmethod
     def trim_required_skills(cls, skills: list[str]) -> list[str]:
-        cleaned = [skill.strip() for skill in skills if skill.strip()]
+        cleaned = clean_skills(skills)   # no identifiers reach the model (D15)
         if not cleaned:
             raise ValueError('Provide at least one non-empty required skill.')
         return cleaned
@@ -194,7 +202,7 @@ class RankRequest(BaseModel):
     @field_validator('student_skills')
     @classmethod
     def trim_student_skills(cls, skills: list[str]) -> list[str]:
-        cleaned = [skill.strip() for skill in skills if skill.strip()]
+        cleaned = clean_skills(skills)   # no identifiers reach the model (D15)
         if not cleaned:
             raise ValueError('Provide at least one non-empty student skill.')
         return cleaned
