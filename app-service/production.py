@@ -19,6 +19,12 @@ def problems(env=None) -> list[str]:
     found = []
     if len(env.get('IC_CAPTURE_SECRET', '')) < MIN_SECRET:
         found.append(f'IC_CAPTURE_SECRET must be a random value of at least {MIN_SECRET} characters (camera photo codes).')
+    key = env.get('IC_DATA_KEY', '').strip()
+    try:
+        from cryptography.fernet import Fernet
+        Fernet(key.encode())
+    except Exception:
+        found.append('IC_DATA_KEY must be a key made by manage.py generate-data-key (it encrypts stored photos and scanned files; keep a copy apart from backups).')
     user = env.get('IC_DB_USER', '').strip()
     if not user or user.lower() == 'root':
         found.append('IC_DB_USER must be a limited database account, not root.')

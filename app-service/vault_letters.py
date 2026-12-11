@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 import mysql.connector
 from db import database
+import field_crypto
 from coordinator_auth import coordinator
 from partner_auth import partner
 from student_auth import student
@@ -86,7 +87,7 @@ def scoped_file(cursor,file_id,role,account):
 def read_letter(file_id,role,account):
     with database() as connection:
         row=scoped_file(connection.cursor(dictionary=True),file_id,role,account)
-    file=json.loads(row['payload']) if isinstance(row['payload'],str) else row['payload']
+    file=field_crypto.reveal_file(row['payload'])
     return JSONResponse({'document':file},headers={'Cache-Control':'no-store'})
 
 
@@ -112,12 +113,12 @@ def upload_letter(body,role,account):
                 raise HTTPException(403,'Only the uploader can replace this letter, unless the other side approves your request to edit it.')
             if existing['version']!=body.version: raise HTTPException(409,'This letter changed. Refresh the vault before replacing it.')
             # Whoever uploads the latest version owns it, so a partner's replacement still waits for the coordinator's verification.
-            cursor.execute("UPDATE vault_letters SET history=JSON_ARRAY_APPEND(history,'$',JSON_OBJECT('file',JSON_EXTRACT(payload,'$'),'version',version,'uploadedAt',updated_at)),payload=%s,owner_role=%s,owner_id=%s,version=version+1,updated_at=UTC_TIMESTAMP() WHERE id=%s",(body.file.model_dump_json(),role,account['id'],existing['id']))
+            cursor.execute("UPDATE vault_letters SET history=JSON_ARRAY_APPEND(history,'$',JSON_OBJECT('file',JSON_EXTRACT(payload,'$'),'version',version,'uploadedAt',updated_at)),payload=%s,owner_role=%s,owner_id=%s,version=version+1,updated_at=UTC_TIMESTAMP() WHERE id=%s",(field_crypto.protect_file_json(body.file.model_dump_json()),role,account['id'],existing['id']))
             if approval: cursor.execute("UPDATE vault_change_requests SET state='used' WHERE id=%s",(approval['id'],))
             file_id=existing['id']
         else:
             if body.version: raise HTTPException(409,'This letter was removed. Refresh the vault.')
-            cursor.execute("INSERT INTO vault_letters (company_id,student_id,kind,payload,history,owner_role,owner_id,version,updated_at) VALUES (%s,%s,%s,%s,JSON_ARRAY(),%s,%s,1,UTC_TIMESTAMP())",(company['id'],intern['id'],body.kind,body.file.model_dump_json(),role,account['id']))
+            cursor.execute("INSERT INTO vault_letters (company_id,student_id,kind,payload,history,owner_role,owner_id,version,updated_at) VALUES (%s,%s,%s,%s,JSON_ARRAY(),%s,%s,1,UTC_TIMESTAMP())",(company['id'],intern['id'],body.kind,field_crypto.protect_file_json(body.file.model_dump_json()),role,account['id']))
             file_id=cursor.lastrowid
         audit(cursor,company,role,account,intern['id'],file_id,('Replaced ' if existing else 'Uploaded ')+LABELS[body.kind])
     return {'id':file_id}

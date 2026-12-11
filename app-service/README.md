@@ -193,6 +193,14 @@ Step-by-step guide, nginx site, services, settings example, database accounts an
   refuses a wrong one (403). `manage.py deactivate-coordinator --email ...` stops a coordinator signing in, ends their
   sessions and closes their classes to new sign-ups; `reactivate-coordinator` undoes it. Both are audited per class.
 
+## Records kept 5 years after graduation (Phase 13D)
+
+`manage.py retention` lists interns whose graduation was 5 or more years ago (intern numbers only); `--apply` removes their
+personal data in one transaction each and records it in `retention_removals` (needs `manage.py init`) and the audit trail;
+`--photos-older-than DAYS` also removes old time-in photos and exact locations from everyone. Graduation date: the later of
+an approved alumni graduation year (31 December) and the placement completion date. The resume integrity check leaves
+removed interns out. See `retention.py` for every field that is emptied and `deploy/README.md` step 7 for the monthly run.
+
 ## Other-party approval in the vault
 
 Run `manage.py init` (adds `vault_change_requests`) and restart the API. The uploader may replace or delete their own file. The other side (coordinator or company) uses **Request edit** or **Request delete**; the first side sees **Approve** and **Decline** and gets a notification. An approved delete happens at once (letters of a confirmed placement are still kept). An approved edit lets the requester replace the file one time; that replacement belongs to them, so a partner's replacement waits for the coordinator's verification. A signed agreement is never edited, only deleted: a company asking to delete its verified agreement needs the coordinator's approval. Declined requests can be asked again.
@@ -226,3 +234,13 @@ Attendance verification metrics (thesis Table 4, PLAN.md row 40, `attendance_met
 - `scripted --throwaway --accounts <throwaway accounts file>` sends time-ins with a known right answer to a throwaway stack: inside the geofence and 140 m inside its 150 m edge (valid); 1 km and 170 m away, 450 m GPS accuracy, no photo, and five gallery-upload cases (PNG, full-size photo, camera metadata, no capture code, forged capture code) (invalid). It reports the acceptance rate of valid clock-ins, the false-rejection rate, the rejection rate of invalid attempts per kind (95% Wilson intervals) and the GPS accuracy distribution, and fails if any case is handled differently than designed. `check-all.cmd` runs it; report in `.local\attendance-metrics\`. These are designed cases, not pilot data.
 - `logs --consent-list consent.txt --class <code> [--from YYYY-MM-DD --to YYYY-MM-DD]` reads the attempt log and the coordinator's reviews of the consenting interns only (read-only, needs `IC_DB_*`) and reports counts and rates, never names. A valid clock-in there is one the system accepted, or flagged and the coordinator then accepted; flagged days not yet reviewed are counted apart and left out of the rates. Schedule and holiday notes are not verification flags. Refusals during input checks (HTTP 422) are not in the log.
 
+### Encrypted photos and scanned files (row 33)
+
+With `IC_DATA_KEY` set (`manage.py generate-data-key` prints one), `field_crypto.py` encrypts attendance photos, vault files and
+agreement files before they are saved (Fernet: AES-128 with an HMAC) and decrypts them when the API returns them. Only those
+fields change: names, dates, statuses and hours stay readable, so every filter keeps working. A record saved before the key was
+set still reads; `manage.py encrypt-existing` protects such records and is safe to repeat. `IC_ENV=production` refuses to start
+without a valid key. Without the key a protected record is answered 503 ("the encryption key is missing or wrong"), never garbled.
+**Lose the key and those photos and files are gone**: keep a copy apart from the database backups. Not covered: exact locations
+(removed by retention instead), profile pictures, task attachments, resume PDFs, and the database's own files (use disk or MySQL
+tablespace encryption on the server).

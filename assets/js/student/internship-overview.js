@@ -15,6 +15,25 @@ function initStudentInternshipOverview(me, mine, myTasks, mySub, renderNotifs){
     // ---- Overview: my internship, my files, data deletion (alumni) ----
     const ov = document.getElementById('tab-overview');
     let signedLetters=[],lettersState=me.databaseAccount?'loading':'prototype';
+    // Database alumni ask the server to delete their data (PLAN.md row 34); the coordinator approves or holds it.
+    let dataRequest={state:'loading'};
+    const offersDeletion=()=>me.databaseAccount && me.status==='alumni';
+    async function loadDataRequest(){
+        dataRequest={state:'loading'};renderStudentOverview();
+        try{const answer=await window.ICStudentApi.deletionRequest();dataRequest={state:'ready',request:answer.request,keepUntil:answer.keepUntil};}
+        catch(error){dataRequest={state:'error'};}
+        renderStudentOverview();
+    }
+    function databaseDeletionCard(){
+        const keepText=dataRequest.keepUntil?'until <strong>'+formatDate(dataRequest.keepUntil)+'</strong>':'for 5 years after you graduate';
+        const r=dataRequest.request;
+        if(dataRequest.state==='loading')return card('My data','<p role="status" class="text-[12.5px] text-slate-400">Loading…</p>');
+        if(dataRequest.state==='error')return card('My data','<p class="text-[12.5px] text-slate-500">Your request could not be loaded.</p><button type="button" data-retry-deletion class="text-[12px] text-sky-700 mt-2">Try again</button>');
+        return card('My data', !r ? '<p class="text-[12.5px] text-slate-600 mb-3">You can ask to delete your profile, resume and job-matching data. Your OJT record (hours, attendance, approved logs, signed scans) is kept read-only '+keepText+'.</p><button id="stDeleteReq" class="text-[12.5px] font-semibold text-red-600 bg-red-50 hover:bg-red-100 px-3.5 py-2 rounded-md">Request data deletion</button>'
+            : r.state === 'pending' ? '<p class="text-[12.5px] text-slate-600">Deletion requested on ' + formatDate(r.requestedAt.slice(0,10)) + '. Waiting for your coordinator.</p>'
+            : r.state === 'held' ? '<div class="text-[12.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2"><strong>On hold (' + formatDate((r.heldAt || '').slice(0,10)) + '):</strong> ' + esc(r.holdReason) + '</div>'
+            : '<p class="text-[12.5px] text-slate-600">Your profile data was deleted on ' + formatDate((r.processedAt || '').slice(0,10)) + '. Your OJT record is kept '+keepText+'.</p>');
+    }
     async function loadLetters(){
         lettersState='loading';renderStudentOverview();
         try{signedLetters=(await window.ICStudentApi.placementDocuments()).documents;lettersState='ready';}
@@ -51,8 +70,8 @@ function initStudentInternshipOverview(me, mine, myTasks, mySub, renderNotifs){
             : !p.company ? '<p class="text-[12.5px] text-slate-400">Your folder is created once you apply to a partner company.</p>'
             : docs.length ? '<div class="divide-y divide-slate-100">' + docs.map(f => '<div data-st-file="' + esc(f.id) + '" role="button" tabindex="0" class="flex items-center justify-between gap-3 py-2 cursor-pointer"><div class="flex items-center gap-2.5"><i class="fa-solid fa-file-pdf text-red-400"></i><div><div class="text-[12.5px] text-slate-800">' + esc(f.name) + '</div><div class="text-[10.5px] text-slate-400">' + esc(f.type) + ' · ' + formatDate(f.uploadedAt) + (f.version > 1 ? ' · v' + f.version : '') + '</div></div></div><span class="text-[10.5px] text-slate-400">view only</span></div>').join('') + '</div>'
             : '<p class="text-[12.5px] text-slate-400">No signed scans yet.</p>';
-        let deletion = '';
-        // Deletion requests exist only in the browser prototype, so database accounts are not offered one.
+        let deletion = offersDeletion() ? databaseDeletionCard() : '';
+        // Browser-prototype accounts keep their deletion requests in this browser.
         if(!me.databaseAccount && p.status === 'Completed'){
             const r = getDeletionRequests().find(x => x.name === p.name);
             const keep = retainUntil(alumniCompletedAt(p));
@@ -63,6 +82,7 @@ function initStudentInternshipOverview(me, mine, myTasks, mySub, renderNotifs){
         }
         // A graduate who never interned here has no internship, hours or classwork to show.
         const graduateOnly = me.status === 'alumni' && p.status === 'Not placed';
+        if(graduateOnly && deletion) ov.children[0].insertAdjacentHTML('afterend','<div id="myInternship" class="max-w-lg">' + deletion + '</div>');
         if(!graduateOnly) ov.children[0].insertAdjacentHTML('afterend','<div id="myInternship" class="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-4 items-start">' + card('My Internship', body, placementBadge(p.status)) + '<div class="space-y-4">' + card('My files', files, p.company ? '<span class="student-files-company" title="' + esc(p.company) + ' vault">' + esc(p.company) + ' vault</span>' : '') + deletion + '</div></div>');
         const stats = ov.querySelectorAll('.grid.grid-cols-2 > div');
         if(graduateOnly){
@@ -90,9 +110,11 @@ function initStudentInternshipOverview(me, mine, myTasks, mySub, renderNotifs){
     if(ov){
         renderStudentOverview();
         if(me.databaseAccount)loadLetters();
+        if(offersDeletion())loadDataRequest();
         ov.addEventListener('click', async (e) => {
             const p = mine();
             if(e.target.closest('[data-retry-letters]')){loadLetters();return;}
+            if(e.target.closest('[data-retry-deletion]')){loadDataRequest();return;}
             const letterButton=e.target.closest('[data-st-letter]');
             if(letterButton){
                 if(letterButton.disabled)return;
@@ -113,6 +135,15 @@ function initStudentInternshipOverview(me, mine, myTasks, mySub, renderNotifs){
                 if(!await askConfirm('Cancel your application to ' + p.company + '?')) return;
                 savePlacement(p.name, {status: 'Not placed', company: '', position: '', source: '', history: (p.history || []).concat({status: 'Not placed', date: todayISO(), note: 'Application cancelled by student'})});
                 showToast('Application cancelled.', 'warn');
+            }
+            const deleteButton=e.target.closest('#stDeleteReq');
+            if(deleteButton && offersDeletion()){
+                if(deleteButton.disabled || !await askConfirm('Request deletion of your profile, resume and job-matching data?')) return;
+                deleteButton.disabled=true;
+                try{await window.ICStudentApi.requestDeletion();showToast('Deletion request sent to your coordinator.', 'success');}
+                catch(error){showToast(error.message || 'The request could not be sent.', 'warn');}
+                loadDataRequest();
+                return;
             }
             if(e.target.closest('#stDeleteReq')){
                 if(!await askConfirm('Request deletion of your profile, resume and job-matching data?')) return;

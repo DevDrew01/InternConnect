@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from db import database
+import field_crypto
 from coordinator_auth import coordinator
 from partner_auth import partner
 from placements import Evidence
@@ -149,7 +150,7 @@ def upload_agreement(body, role, account):
             if cursor.fetchone():
                 raise HTTPException(409, 'An agreement is already waiting for the coordinator. Delete it first to send a different one.')
         cursor.execute('INSERT INTO company_agreements (company_id,valid_until,payload,owner_role,owner_id,uploaded_at) VALUES (%s,%s,%s,%s,%s,UTC_TIMESTAMP())',
-                       (company['id'], body.validUntil, body.file.model_dump_json(), role, account['id']))
+                       (company['id'], body.validUntil, field_crypto.protect_file_json(body.file.model_dump_json()), role, account['id']))
         agreement_id = cursor.lastrowid
         record(cursor, company, role, account, agreement_id, f'Uploaded MOA valid until {body.validUntil.isoformat()} for {company["name"]}')
     return {'id': agreement_id}
@@ -158,7 +159,7 @@ def upload_agreement(body, role, account):
 def read_agreement(agreement_id, role, account):
     with database() as connection:
         row = scoped(connection.cursor(dictionary=True), agreement_id, role, account, 'SELECT a.payload')
-    file = json.loads(row['payload']) if isinstance(row['payload'], str) else row['payload']
+    file = field_crypto.reveal_file(row['payload'])
     return JSONResponse({'document': file}, headers={'Cache-Control': 'no-store'})
 
 

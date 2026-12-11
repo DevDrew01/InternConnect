@@ -94,6 +94,10 @@ def feed(role,account):
                            "WHERE o.coordinator_id=%s AND al.source='intern' AND al.state='pending' AND s.status='active' ORDER BY al.requested_at DESC LIMIT 100",(account['id'],))
             for row in cursor.fetchall():
                 add('alumni-intern:'+str(row['id'])+':'+row['requested_at'].isoformat(),'Alumni request',row['name']+' finished the internship and asked for alumni status.','requests','requests.html',row['requested_at'],row['class_code'])
+            cursor.execute("SELECT s.id,s.name,d.requested_at,s.class_code FROM data_deletion_requests d JOIN student_accounts s ON s.id=d.student_id JOIN coordinator_batches o ON o.class_code=s.class_code "
+                           "WHERE o.coordinator_id=%s AND d.state='pending' ORDER BY d.requested_at DESC LIMIT 100",(account['id'],))
+            for row in cursor.fetchall():
+                add('deletion:'+str(row['id'])+':'+row['requested_at'].isoformat(),'Data deletion request',row['name']+' asked to delete their profile, resume and job-matching data.','requests','requests.html',row['requested_at'],row['class_code'])
             cursor.execute("SELECT a.id,c.name,p.created_at,c.class_code FROM partner_accounts a JOIN partner_profiles p ON p.account_id=a.id JOIN companies c ON c.id=a.company_id JOIN coordinator_batches o ON o.class_code=c.class_code WHERE o.coordinator_id=%s AND p.status='pending' ORDER BY p.created_at DESC LIMIT 100",(account['id'],))
             for row in cursor.fetchall():
                 add('partner-request:'+str(row['id']),'Partner request',row['name']+' requested a partner link.','requests','requests.html',row['created_at'],row['class_code'])

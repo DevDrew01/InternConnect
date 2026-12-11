@@ -103,6 +103,11 @@ def check(cursor, student_ids):
     Returns [{'bulletId', 'studentId', 'taskId', 'state', 'row'}]; 'row' is None when the bullet is gone."""
     if not student_ids:
         return []
+    from retention import removed_ids   # interns whose data was removed after 5 years: their emptied lines are not tampering
+    gone = removed_ids(cursor, student_ids)
+    student_ids = [number for number in student_ids if number not in gone]
+    if not student_ids:
+        return []
     ids, marks = tuple(student_ids), ','.join(['%s'] * len(student_ids))
     cursor.execute(f'SELECT {FIELDS} FROM resume_bullets WHERE student_id IN ({marks})', ids)
     rows = {row['id']: row for row in cursor.fetchall()}

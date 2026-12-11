@@ -11,6 +11,7 @@ from session_cookies import session_token, set_session, clear_session
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 import mysql.connector
+from field_crypto import KeyMissing
 from db import database
 from security import verify_password, token_hash
 from student_auth import router as student_router, lookup_router as class_code_router, STUDENT_QUERY, public_student, student, LookupLimiter, client_address
@@ -41,6 +42,7 @@ from program_hours import router as program_hours_router
 from report_checks import router as report_checks_router
 import production
 from email_codes import router as email_codes_router
+from deletion_requests import router as deletion_requests_router
 
 # Development conveniences (any localhost origin, the interactive API pages) stay off unless IC_ENV=development,
 # so a server that sets nothing is the safe one. start-local.cmd sets it for local work.
@@ -74,6 +76,7 @@ app.include_router(resume_display_router)
 app.include_router(program_hours_router)
 app.include_router(report_checks_router)
 app.include_router(email_codes_router)
+app.include_router(deletion_requests_router)
 app.add_middleware(CORSMiddleware,
     allow_origins=[x.strip() for x in os.getenv('IC_APP_ALLOWED_ORIGINS', '').split(',') if x.strip()],
     allow_origin_regex=r'^https?://(localhost|127\.0\.0\.1)(:\d+)?$' if DEVELOPMENT else None,
@@ -119,6 +122,12 @@ async def database_error(request, error):
     # The answer stays general; the server log keeps the MySQL error so a failure under load is not hidden (Phase 8).
     log.warning('Database error on %s %s: %s %s', request.method, request.url.path, getattr(error, 'errno', ''), getattr(error, 'msg', error))
     return JSONResponse(status_code=503, content={'detail': 'Posting database is unavailable. Check server database configuration.'})
+
+
+@app.exception_handler(KeyMissing)
+async def encryption_key_error(request, error):
+    log.error('Encryption key problem on %s %s: %s', request.method, request.url.path, error)
+    return JSONResponse(status_code=503, content={'detail': 'Stored photos and files cannot be read: the encryption key is missing or wrong. Contact the administrator.'})
 
 
 @app.exception_handler(RuntimeError)
@@ -190,7 +199,7 @@ def health():
         for table in ('audit_events', 'companies', 'partner_accounts', 'posting_sessions', 'job_postings',
                       'student_batches', 'student_accounts', 'student_sessions',
                       'coordinator_accounts', 'coordinator_batches', 'coordinator_sessions',
-                      'login_attempts', 'partner_profiles', 'student_resumes', 'internship_applications', 'official_placements', 'student_attendance', 'attendance_holidays', 'attendance_absences', 'attendance_attempts', 'classwork_tasks', 'narrative_reports', 'resume_drafts', 'resume_bullets', 'resume_bullet_seals', 'resume_skipped', 'resume_bullet_checks', 'resume_codes', 'resume_bullet_corrections', 'resume_correction_requests', 'resume_bullet_display', 'program_settings', 'notification_receipts', 'vault_letters', 'student_alumni', 'vault_verifications', 'placement_completions', 'company_agreements', 'managed_companies', 'vault_change_requests', 'email_codes'):
+                      'login_attempts', 'partner_profiles', 'student_resumes', 'internship_applications', 'official_placements', 'student_attendance', 'attendance_holidays', 'attendance_absences', 'attendance_attempts', 'classwork_tasks', 'narrative_reports', 'resume_drafts', 'resume_bullets', 'resume_bullet_seals', 'resume_skipped', 'resume_bullet_checks', 'resume_codes', 'resume_bullet_corrections', 'resume_correction_requests', 'resume_bullet_display', 'program_settings', 'notification_receipts', 'vault_letters', 'student_alumni', 'vault_verifications', 'placement_completions', 'company_agreements', 'managed_companies', 'vault_change_requests', 'email_codes', 'retention_removals', 'data_deletion_requests'):
             cursor.execute(f'SELECT * FROM {table} LIMIT 0')
             cursor.fetchall()
     return {'status': 'ok', 'database': 'mysql'}

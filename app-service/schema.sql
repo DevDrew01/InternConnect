@@ -232,3 +232,16 @@ CREATE TABLE IF NOT EXISTS email_codes (
  token_hash CHAR(64) NULL, token_expires_at DATETIME NULL, used_at DATETIME NULL,
  INDEX email_codes_email (email, sent_at), UNIQUE KEY email_codes_token (token_hash)
 ) ENGINE=InnoDB;
+
+-- Interns whose personal data was removed 5 years after graduation (retention.py, PLAN.md Phase 13D, D8).
+CREATE TABLE IF NOT EXISTS retention_removals (
+ student_id BIGINT PRIMARY KEY, graduated_on DATE NOT NULL, removed_at DATETIME NOT NULL,
+ FOREIGN KEY (student_id) REFERENCES student_accounts(id)
+) ENGINE=InnoDB;
+
+-- Alumni data deletion requests, approved or held by the coordinator (deletion_requests.py, PLAN.md row 34).
+CREATE TABLE IF NOT EXISTS data_deletion_requests (
+ student_id BIGINT PRIMARY KEY, state VARCHAR(10) NOT NULL, hold_reason VARCHAR(300) NOT NULL DEFAULT '',
+ requested_at DATETIME NOT NULL, held_at DATETIME NULL, processed_at DATETIME NULL, decided_by BIGINT NULL,
+ FOREIGN KEY (student_id) REFERENCES student_accounts(id), FOREIGN KEY (decided_by) REFERENCES coordinator_accounts(id)
+) ENGINE=InnoDB;

@@ -110,6 +110,25 @@ sudo sh deploy/restore-test.sh               # prove it restores (then once a mo
 
 Copy `/var/backups/internconnect` to a second place the school approves. A backup on the same disk does not survive the disk.
 
+## 7. Records kept 5 years after graduation
+
+Interns' records are kept 5 years after they graduate, then their personal data is removed (D8; `app-service/retention.py`).
+The graduation date is the later of an approved alumni graduation year and the day the coordinator marked the internship
+complete; an intern with neither is kept until one is recorded. Hours, attendance decisions and statuses stay, so the class
+figures do not change; names, emails, student numbers, photos, locations, letters, scans, reports and resume lines are
+emptied; every audit entry stays, with the name replaced by "Former intern".
+
+```sh
+sudo -u internconnect sh -c 'cd /opt/internconnect; set -a; . /etc/internconnect/app.env; ai-service/.venv/bin/python app-service/manage.py retention'
+sudo install -o internconnect -m 640 /dev/null /var/log/internconnect-retention.log
+echo "30 3 1 * * internconnect cd /opt/internconnect && set -a && . /etc/internconnect/app.env && ai-service/.venv/bin/python app-service/manage.py retention --apply >> /var/log/internconnect-retention.log 2>&1" | sudo tee /etc/cron.d/internconnect-retention
+```
+
+The first line only lists who is due (intern numbers, no names). The cron line removes them on the first of each month.
+If the school's data protection officer sets a shorter time for time-in photos and exact locations, add
+`--photos-older-than <days>` to the cron line. Removal cannot be undone in the app; the backups keep the old data for
+30 days (`backup.sh`), so tell the officer that too.
+
 ## Everyday tasks
 
 Run these in `/opt/internconnect` as the `internconnect` user with the settings loaded, for example
@@ -120,6 +139,7 @@ Run these in `/opt/internconnect` as the `internconnect` user with the settings 
 | Stop a coordinator signing in (sessions end at once; their classes take no new sign-ups) | `deactivate-coordinator --email <email>` |
 | Let them in again | `reactivate-coordinator --email <email>` |
 | Check every sealed resume line | `verify-resume` |
+| List interns due for removal (5 years after graduation); `--apply` removes them | `retention` |
 | Update the system | `git pull`, then `init` with the admin account (step 2), then `sudo systemctl restart internconnect-ai internconnect-app` |
 
 ## Before the pilot
@@ -127,3 +147,16 @@ Run these in `/opt/internconnect` as the `internconnect` user with the settings 
 - Go through this file on the server and fix what differed.
 - Run the speed check on the server for Chapter 4 (PLAN.md row 41); the development PC numbers are not the pilot's.
 - Agree who looks after the server, who holds the secrets, and who answers when it is down (D20, administrators).
+
+## 8. Encryption key for photos and scanned files
+
+Make one key and keep it in `app.env` as `IC_DATA_KEY` (the API will not start in production without it):
+
+```
+python manage.py generate-data-key
+```
+
+Store a second copy somewhere that is not the database backups (a password manager or a sealed envelope held by the
+administrator). Without the key, restored backups contain photos and scans that cannot be opened. After the key is set, run
+`python manage.py encrypt-existing` once to protect anything saved earlier (safe to repeat). Also turn on disk encryption on the
+server and, if the host allows it, MySQL tablespace encryption: those cover the data this key does not (see `app-service/README.md`).
