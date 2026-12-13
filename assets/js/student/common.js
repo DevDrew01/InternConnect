@@ -23,8 +23,10 @@ function initStudentRecords(){
       try{
         if(!sessionStorage.getItem('ic_student_token')) throw {status: 401};
         const result = await window.ICStudentApi.me();
+        window.ICSchool?.useHours(result.requiredHours);   // the program's required hours (PLAN.md Phase 11)
         const applications = await window.ICStudentApi.applications();
-        cacheDatabasePlacements((await window.ICStudentApi.placements()).placements);
+        const placementResult = await window.ICStudentApi.placements();
+        cacheDatabasePlacements(placementResult.placements, placementResult.pipeline);
         cacheDatabaseAttendance((await window.ICStudentApi.attendance()).attendance);
         cacheDatabaseTasks((await window.ICStudentApi.tasks()).tasks);
         cacheDatabaseReports((await window.ICStudentApi.reports()).reports);
@@ -38,7 +40,7 @@ function initStudentRecords(){
         const users = getUsers();
         const record = users.find(u => u.role === 'student' && u.email.toLowerCase() === result.user.email.toLowerCase()) || {};
         const cached = Object.assign({}, record, result.user);
-        if(result.user.status === 'active' && ['intern', 'alumni', 'alumni_pending'].includes(record.status)) cached.status = record.status;
+        if(result.user.status === 'active') cached.status = result.user.alumniRequest ? 'alumni_pending' : (record.status === 'intern' ? 'intern' : 'active');   // the server decides alumni status (PLAN.md 7C)
         delete cached.password;
         localStorage.setItem('ic_session', JSON.stringify(Object.assign({}, saved, cached)));
         saveUsers(users.filter(u => !(u.role === 'student' && u.email.toLowerCase() === result.user.email.toLowerCase())).concat(cached));

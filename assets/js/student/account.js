@@ -11,6 +11,7 @@ function initStudentAccount({currentUserRecord, isAlumni, isPending, hasComplete
     if(!user) return toast('Please sign in first.', 'warn');
     if(isAlumni(user)) return;
     if(isPending(user)) return toast('Your Alumni status request is already pending.', 'info');
+    if(user.databaseAccount) return openAlumniModal();   // the server checks the finished internship (PLAN.md 7C)
 
     // No OJT-hour setting is added here. This only checks whatever hours the coordinator/backend has already saved.
     if(!hasCompletedOJT(user)){
@@ -19,9 +20,38 @@ function initStudentAccount({currentUserRecord, isAlumni, isPending, hasComplete
     openAlumniModal();
   }
 
+  function markPending(user){
+    const users = getJSON('ic_users', []);
+    const idx = users.findIndex(u => u.role === 'student' && u.email.toLowerCase() === user.email.toLowerCase());
+    if(idx >= 0){
+      users[idx] = Object.assign({}, users[idx], {status:'alumni_pending', alumniRequestedAt:new Date().toISOString()});
+      setJSON('ic_users', users);
+    }
+    const me = session() || {};
+    setJSON('ic_session', Object.assign({}, me, {status:'alumni_pending', alumniRequest:true}));
+    syncToggle(Object.assign({}, user, {status:'alumni_pending'}));
+  }
+
+  async function sendDatabaseRequest(user){
+    const button = document.getElementById('sendAlumniRequestBtn');
+    if(button) button.disabled = true;
+    try {
+      await window.ICStudentApi.requestAlumni();
+      markPending(user);
+      closeAlumniModal();
+      toast('Alumni status request sent to your OJT coordinator.', 'success');
+    } catch(error){
+      closeAlumniModal();
+      toast(error.message || 'The request could not be sent. Try again.', 'warn');
+    } finally {
+      if(button) button.disabled = false;
+    }
+  }
+
   function sendAlumniRequest(){
     const user = currentUserRecord();
     if(!user) return;
+    if(user.databaseAccount) return sendDatabaseRequest(user);
     if(!hasCompletedOJT(user)){
       closeAlumniModal();
       return toast('You can request Alumni Status after completing your OJT hours.', 'warn');

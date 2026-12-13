@@ -7,7 +7,7 @@ function directoryExportData(){
         const days = info.moaUntil ? Math.round((new Date(info.moaUntil) - new Date(todayISO())) / 864e5) : '';
         const deployed = placed.filter(p => p.company === c && ['Deployed', 'Hours complete'].includes(p.status)).length;
         const inProcess = placed.filter(p => p.company === c && ['Applied', 'Endorsed', 'Accepted'].includes(p.status)).length;
-        return [c, info.industry || '', info.hr || '', info.moaUntil || '', status, days, ensureVault(c).files.some(f => f.type === 'MOA / MOU') ? 'Yes' : 'No',
+        return [c, info.industry || '', info.hr || '', info.moaUntil || '', status, days, (info.database ? info.moaScan : ensureVault(c).files.some(f => f.type === 'MOA / MOU')) ? 'Yes' : 'No',
             deployed, inProcess, info.accounts.length ? info.accounts.map(a => a.email).join(', ') : 'None (coordinator-managed)'];
     });
     const count = (label) => rows.filter(r => r[4] === label).length;

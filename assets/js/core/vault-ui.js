@@ -18,14 +18,36 @@ function vaultFolderRow(v, f){
           +   '<button data-folder-act="delete" data-id="' + esc(f.id) + '" class="' + VAULT_BTN + 'text-red-600 bg-red-50 hover:bg-red-100"><i class="fa-solid fa-trash mr-1"></i>Delete</button></div>')
       + '</div>';
 }
+// Buttons for a file kept in the database. A file the other side controls is changed by asking them.
+function sharedActions(f){
+    const button = (act, tone, icon, text) => '<button data-file-act="' + act + '" data-id="' + esc(f.id) + '" class="' + VAULT_BTN + tone + '"><i class="fa-solid ' + icon + ' mr-1"></i>' + text + '</button>';
+    const requests = f.requests || [], toAnswer = requests.find(item => item.canDecide);
+    if(toAnswer) return button('approve-change', 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100', 'fa-check', 'Approve') + button('decline-change', 'text-slate-600 bg-slate-100 hover:bg-slate-200', 'fa-xmark', 'Decline');
+    const waiting = (action) => requests.some(item => item.byMe && item.action === action && item.state === 'pending');
+    const ask = (action) => waiting(action) ? '' : button('request-' + action, 'text-slate-500 bg-slate-100 hover:bg-slate-200', 'fa-lock', 'Request ' + action);
+    const edit = button('rename', 'text-sky-600 bg-sky-50 hover:bg-sky-100', 'fa-pen', 'Rename') + button('replace', 'text-sky-600 bg-sky-50 hover:bg-sky-100', 'fa-arrow-up-from-bracket', 'Replace');
+    const remove = button('delete', 'text-red-600 bg-red-50 hover:bg-red-100', 'fa-trash', 'Delete');
+    const verify = f.canVerify ? button('verify', 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100', 'fa-check', 'Verify') : '';
+    // A signed agreement is never edited in place: a renewal is uploaded as a new document.
+    const own = f.agreement ? (f.canDelete ? remove : ask('delete')) : f.canEdit ? edit + remove : (f.approvedEdit ? edit : ask('edit')) + ask('delete');
+    return verify + own || '<span class="text-[10.5px] text-slate-400">View only</span>';
+}
+// What is waiting on a file, shown next to its name.
+function requestBadge(f){
+    const requests = f.requests || [], asking = requests.find(item => item.canDecide), mine = requests.find(item => item.byMe && item.state === 'pending');
+    const text = asking ? (asking.requestedBy === 'hr' ? 'Partner' : 'Coordinator') + ' asks to ' + asking.action
+        : mine ? 'Your request to ' + mine.action + ' is waiting' : f.approvedEdit ? 'Edit approved: replace it once' : '';
+    return text ? ' <span class="ml-1 text-[9.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full">' + esc(text) + '</span>' : '';
+}
 function vaultFileRow(v, f, showPath){
     const owns = f.sharedLetter?f.canEdit:f.owner === VAULT_ME, mine = owns || (!f.sharedLetter && f.unlocked === VAULT_ME), asker = f.pendingBy || 'coordinator';
     const icon = /\.(jpe?g|png)$/i.test(f.name) ? 'fa-file-image text-sky-500' : 'fa-file-pdf text-red-500';
-    const meta = [esc(f.type), owns ? 'Uploaded by you' : VAULT_ME === 'hr' ? 'Uploaded by coordinator' : 'Uploaded by partner HR', formatDate(f.uploadedAt), 'v' + f.version];
+    const meta = [esc(f.type), owns ? 'Uploaded by you' : VAULT_ME === 'hr' ? 'Uploaded by coordinator' : 'Uploaded by partner HR', formatDate(f.uploadedAt), f.agreement ? 'Valid until ' + esc(formatDate(f.validUntil)) : 'v' + f.version];
     const ofIntern = internOfFolder(v, f.folder);
-    if(ofIntern && getJSON('ic_checklist', {})[ofIntern + '|' + f.type]) meta.push('<span class="text-emerald-700 font-medium">Verified by coordinator</span>');
+    if(f.sharedLetter) meta.push(f.verified ? '<span class="text-emerald-700 font-medium">Verified</span>' : '<span class="text-amber-700 font-medium">Waiting for coordinator verification</span>');
+    else if(ofIntern && getJSON('ic_checklist', {})[ofIntern + '|' + f.type]) meta.push('<span class="text-emerald-700 font-medium">Verified by coordinator</span>');
     if(showPath) meta.unshift('<i class="fa-solid fa-folder text-amber-400 mr-0.5"></i>' + esc(folderLabel(v, f.folder)));
-    const pending = f.pending ? ' <span class="ml-1 text-[9.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full">' + (owns && asker !== VAULT_ME ? (asker === 'hr' ? 'Partner' : 'Coordinator') + ' asks to ' + f.pending : (f.pending === 'delete' ? 'Delete' : 'Edit') + ' request pending') + '</span>' : '';
+    const pending = f.sharedLetter ? requestBadge(f) : f.pending ? ' <span class="ml-1 text-[9.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full">' + (owns && asker !== VAULT_ME ? (asker === 'hr' ? 'Partner' : 'Coordinator') + ' asks to ' + f.pending : (f.pending === 'delete' ? 'Delete' : 'Edit') + ' request pending') + '</span>' : '';
     let actions = f.pending
       ? (owns && asker !== VAULT_ME ? '<button data-file-act="approve-req" data-id="' + f.id + '" class="' + VAULT_BTN + 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100"><i class="fa-solid fa-check mr-1"></i>Approve</button>'
         + '<button data-file-act="decline-req" data-id="' + f.id + '" class="' + VAULT_BTN + 'text-slate-600 bg-slate-100 hover:bg-slate-200"><i class="fa-solid fa-xmark mr-1"></i>Decline</button>' : '')
@@ -35,8 +57,9 @@ function vaultFileRow(v, f, showPath){
       + (owns ? '<button data-file-act="delete" data-id="' + f.id + '" class="' + VAULT_BTN + 'text-red-600 bg-red-50 hover:bg-red-100"><i class="fa-solid fa-trash mr-1"></i>Delete</button>' : '')
       : '<button data-file-act="request-edit" data-id="' + f.id + '" class="' + VAULT_BTN + 'text-slate-500 bg-slate-100 hover:bg-slate-200"><i class="fa-solid fa-lock mr-1"></i>Request edit</button>'
       + '<button data-file-act="request-delete" data-id="' + f.id + '" class="' + VAULT_BTN + 'text-slate-500 bg-slate-100 hover:bg-slate-200"><i class="fa-solid fa-lock mr-1"></i>Request delete</button>';
-    if(f.sharedLetter && !f.canEdit)actions='<span class="text-[10.5px] text-slate-400">View only</span>';
-    if(!f.sharedLetter && owns && f.data && window.ICSharedLetters?.enabled() && window.ICSharedLetters.kind(f.type))actions+='<button data-file-act="share" data-id="'+esc(f.id)+'" class="'+VAULT_BTN+'text-sky-700 bg-sky-50">Share letter</button>';
+    if(f.sharedLetter)actions=sharedActions(f);
+    // An agreement saved only in this browser has no date, so it is uploaded again instead of shared.
+    if(!f.sharedLetter && owns && f.data && f.type!=='MOA / MOU' && window.ICSharedLetters?.enabled() && window.ICSharedLetters.kind(f.type))actions+='<button data-file-act="share" data-id="'+esc(f.id)+'" class="'+VAULT_BTN+'text-sky-700 bg-sky-50">Share letter</button>';
     return '<div class="flex flex-wrap items-center justify-between gap-2 border border-slate-200 rounded-md px-3 py-2.5">'
       + '<div class="flex items-center gap-2.5 min-w-0"><i class="fa-solid ' + icon + ' flex-shrink-0"></i>'
       +   '<div class="min-w-0"><div class="text-[12.5px] text-slate-700 truncate">' + esc(f.name) + pending + '</div>'
@@ -178,6 +201,13 @@ if(vaultModal){
         if(file.sharedLetter){
             try{
                 if(act==='download')downloadPrototypeFile(await window.ICSharedLetters.read(file));
+                if(act==='verify'){
+                    if(!await askConfirm(file.agreement
+                        ? 'Verify "'+file.name+'" as valid until '+formatDate(file.validUntil)+'? Download it and check the signatures and the date first. Expiry alerts will use this date.'
+                        : 'Verify "'+file.name+'"? Download it and check the signature first. It will then count toward the intern\'s placement status.'))return;
+                    await window.ICSharedLetters.verify(vaultCompany,file);
+                    showToast('Document verified.','success');
+                }
                 if(act==='replace'){replaceTargetId=file.id;document.getElementById('vaultReplaceInput').click();return;}
                 if(act==='rename'){
                     const name=(await askInput('Rename file',file.name) || '').trim();if(!name || name===file.name)return;
@@ -187,6 +217,20 @@ if(vaultModal){
                 if(act==='delete'){
                     if(!await askConfirm('Delete "'+file.name+'" from the shared vault?'))return;
                     await window.ICSharedLetters.remove(file.company,file);
+                }
+                if(act==='request-edit' || act==='request-delete'){
+                    const action=act.slice(8), other=VAULT_ME==='hr'?'your coordinator':'the company';
+                    if(!await askConfirm('Ask '+other+' to '+action+' "'+file.name+'"? The file stays as it is until they approve.'))return;
+                    await window.ICSharedLetters.ask(vaultCompany,file,action);
+                    showToast('Request sent to '+other+'.','info');
+                }
+                if(act==='approve-change' || act==='decline-change'){
+                    const request=(file.requests||[]).find(item=>item.canDecide);
+                    if(!request)return;
+                    const by=request.requestedBy==='hr'?'the company':'the coordinator', approve=act==='approve-change';
+                    if(!await askConfirm((approve?'Approve':'Decline')+' the request of '+by+' to '+request.action+' "'+file.name+'"?'+(approve && request.action==='delete'?' The file is deleted at once.':approve?' They can then replace it once.':' The file stays as it is.')))return;
+                    await window.ICSharedLetters.answer(vaultCompany,file,request,approve?'approve':'decline');
+                    showToast(approve?'Request approved.':'Request declined.',approve?'success':'info');
                 }
                 renderVault();
             }catch(error){showToast(error.message || 'The letter could not be updated.','warn');}
@@ -268,9 +312,17 @@ if(vaultModal){
         const sel = document.getElementById('vaultUploadFolder');
         sel.innerHTML = options.map(o => '<option value="' + esc(o.id) + '"' + (o.id === target ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('');
         document.getElementById('vaultUploadType').value = defaultTypeFor(v, target);
+        document.getElementById('vaultValidUntil').value = '';
+        showDateField();
         form.classList.remove('hidden');
     });
-    on('vaultUploadFolder', 'change', (e) => { document.getElementById('vaultUploadType').value = defaultTypeFor(ensureVault(vaultCompany), e.target.value); });
+    // Database agreements need the date they are valid until; the field shows only for that document type.
+    document.getElementById('vaultUploadType').closest('.grid').insertAdjacentHTML('beforeend', '<label id="vaultValidUntilRow" class="hidden block sm:col-span-3"><span class="text-[11.5px] font-semibold text-slate-600">Valid until (the end date written in the agreement) *</span>'
+        + '<input id="vaultValidUntil" type="date" class="mt-1 w-full border border-slate-300 rounded-md px-2 py-1.5 text-[12.5px] bg-white"></label>');
+    const needsDate = () => !!window.ICSharedLetters?.enabled() && document.getElementById('vaultUploadType').value === 'MOA / MOU';
+    const showDateField = () => document.getElementById('vaultValidUntilRow').classList.toggle('hidden', !needsDate());
+    on('vaultUploadType', 'change', showDateField);
+    on('vaultUploadFolder', 'change', (e) => { document.getElementById('vaultUploadType').value = defaultTypeFor(ensureVault(vaultCompany), e.target.value); showDateField(); });
     on('vaultUploadCancel', 'click', () => document.getElementById('vaultUploadForm').classList.add('hidden'));
     on('vaultUploadSave', 'click', async () => {
         const input = document.getElementById('vaultFileInput');
@@ -279,16 +331,18 @@ if(vaultModal){
         if(picked.size > 1500000){ showToast('Choose a file under 1.5 MB.', 'warn'); return; }
         let data;
         try { data = await readPrototypeFile(picked); } catch(err){ showToast('Could not read the file. Please try again.', 'warn'); return; }
-        const folder = document.getElementById('vaultUploadFolder').value;
         const type = document.getElementById('vaultUploadType').value;
+        const validUntil = needsDate() ? document.getElementById('vaultValidUntil').value : '';
+        if(needsDate() && !validUntil){ showToast('Give the date the agreement is valid until.', 'warn'); return; }
+        const folder = needsDate() ? 'agreements' : document.getElementById('vaultUploadFolder').value;
         if(window.ICSharedLetters?.enabled() && window.ICSharedLetters.kind(type)){
             const button=document.getElementById('vaultUploadSave');if(button.disabled)return;button.disabled=true;
             try{
-                await window.ICSharedLetters.save(vaultCompany,folder,type,{name:picked.name,data});
+                await window.ICSharedLetters.save(vaultCompany,folder,type,{name:picked.name,data},null,validUntil);
                 input.value='';document.getElementById('vaultUploadForm').classList.add('hidden');vaultFolder=folder;
                 ['vaultSearch','vaultTypeFilter','vaultInternFilter'].forEach(id=>document.getElementById(id).value='');
                 fillVaultFilters(ensureVault(vaultCompany));renderVault();
-                showToast('Letter uploaded. The company and student can both view it.','success');
+                showToast(VAULT_ME==='hr'?'Document uploaded. It counts once your coordinator verifies it.':validUntil?'Agreement uploaded. The company can view it.':'Document uploaded. The company and student can view it.','success');
             }catch(error){showToast(error.message || 'The letter could not be uploaded.','warn');}
             finally{button.disabled=false;}
             return;

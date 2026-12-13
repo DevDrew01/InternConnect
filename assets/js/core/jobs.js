@@ -35,6 +35,37 @@ function cacheDatabaseApplications(applications){
     localStorage.setItem(JOB_APPS_KEY, JSON.stringify(all));
 }
 function submittedResume(key){ return applicationResumeSnapshots[key] || getJSON('ic_resume', {})[key]; }
+// Resume shown to whoever reviews an application: self-declared (Resume Builder); jobs also get the system-generated Verified entries
+function resumeHtml(key, name, withVerified){
+    const r = submittedResume(key) || {}, f = r.fields || {};
+    const sec = (t, body) => body ? '<div class="py-2.5"><div class="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400 mb-1">' + t + '</div>' + body + '</div>' : '';
+    const text = (v) => v ? '<p class="text-[12.5px] text-slate-700 whitespace-pre-line">' + esc(v) + '</p>' : '';
+    const chips = (l) => (l || []).length ? '<div class="flex flex-wrap gap-1.5">' + l.map(x => '<span class="tag-chip">' + esc(x) + '</span>').join('') + '</div>' : '';
+    let html = '<div class="text-[11px] font-semibold text-slate-600 bg-slate-100 inline-block px-2 py-0.5 rounded-full mb-1">Self-declared</div>'
+      + '<div class="font-semibold text-slate-900">' + esc(f['ed-name'] || name) + '</div><div class="text-[12px] text-slate-500">' + esc([f['ed-email'], f['ed-phone']].filter(Boolean).join(' · ')) + '</div>'
+      + (r.savedAt ? '' : '<p class="text-[12px] text-amber-600 mt-2">This student has not saved a resume yet.</p>')
+      + '<div class="divide-y divide-slate-100">' + sec('Objective', text(f['ed-objective'])) + sec('Soft skills', chips(r.soft)) + sec('Technical skills', chips(r.hard))
+      + sec('Education', text(f['ed-education'])) + sec('Work experience', text(f['ed-workexp']))
+      + sec('Thesis / project', r.thesisOn ? text([f['ed-thesisTitle'], f['ed-thesisRole']].filter(Boolean).join(' · ')) : '')
+      + sec('Certifications', r.certsOn ? text((r.certs || []).map(c => c.filter(Boolean).join(' · ')).join('\n')) : '')
+      + sec('Volunteer work', text(f['ed-volunteer'])) + sec('Awards', text(f['ed-awards']))
+      + (r.custom || []).map(c => sec(esc(c.title || 'Other'), text(c.text))).join('') + '</div>'
+      // The intern's own PDF is a third kind of content: never part of the self-declared or verified blocks (PLAN.md Phase 16, step 16E).
+      + (r.pdfData ? '<div class="mt-3 border-t border-slate-200 pt-3"><div class="text-[11px] font-semibold text-amber-700 bg-amber-50 inline-block px-2 py-0.5 rounded-full mb-1.5"><i class="fa-solid fa-file-pdf mr-1"></i>Uploaded file (not verified)</div>'
+          + '<div><button type="button" data-resume-download="' + esc(key) + '" class="text-[12.5px] font-medium text-sky-600 hover:underline">Download ' + esc(r.pdf) + '</button></div>'
+          + '<p class="text-[11px] text-slate-400 mt-1">The intern attached this file. Nothing in it was checked by the coordinator.</p></div>' : '');
+    if(withVerified){
+        // A database application carries the bullets approved when it was sent; one withdrawn since then says so (PLAN.md Phase 16, step 16F).
+        const gone = r.withdrawn || {};
+        const ver = key.startsWith('application-') ? (r.verified || []).map(line => [gone[line] ? 'Withdrawn on ' + formatDate(gone[line]) : '', line, !!gone[line]])
+            : allTaskIds().flatMap(id => taskSubmissions(id).filter(x => x.name === name).flatMap(resumeLines).map(line => [taskInfo(id).title, line]));
+        html += '<div class="mt-3 border-t border-slate-200 pt-3"><div class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 inline-block px-2 py-0.5 rounded-full mb-2"><i class="fa-solid fa-circle-check mr-1"></i>Verified by the coordinator</div>'
+          // The intern may show only some approved lines (PLAN.md Phase 16, step 16H); the company is told how many.
+          + (key.startsWith('application-') && r.verifiedTotal > (r.verified || []).length ? '<p class="text-[11px] text-slate-500 mb-1">' + esc('The intern chose to show ' + (r.verified || []).length + ' of ' + r.verifiedTotal + ' approved lines. The words are as the coordinator approved them.') + '</p>' : '')
+          + (ver.length ? ver.map(([t, b, withdrawn]) => '<div class="flex justify-between gap-3 text-[12.5px] py-1 ' + (withdrawn ? 'text-slate-400' : 'text-slate-700') + '"><p class="' + (withdrawn ? 'line-through' : '') + '">' + esc(b) + '</p><span class="text-[10.5px] whitespace-nowrap ' + (withdrawn ? 'font-semibold text-red-600' : 'text-slate-400') + '">' + esc(t) + '</span></div>').join('') : '<p class="text-[12px] text-slate-400">No verified OJT entries.</p>') + '</div>';
+    }
+    return html;
+}
 const PROGRAM_COURSE = {'BS Computer Science': 'BSCS', 'BS Hospitality Management': 'BSHM', 'BS Business Administration': 'BSBA'};
 const JM_DEFAULT_SKILLS = ['Communication', 'Python', 'SQL', 'Canva'];
 const jmKey = (me) => ((me || {}).email || (me || {}).name || '').toLowerCase();
@@ -43,7 +74,9 @@ const JOB_OPEN = ['Pending', 'Applied', 'Endorsed', 'Accepted'];
 function jmSkills(me){
     const r = me.applicationResume || getJSON('ic_resume', {})[jmKey(me)];
     const registered = getUsers().some(u => u.role === 'student' && u.email?.toLowerCase() === jmKey(me));
-    return (r?.savedAt ? (r.soft || []).concat(r.hard || []) : registered ? [] : JM_DEFAULT_SKILLS).map(x => x.toLowerCase());
+    // A job application (Stage 2) also carries the skills of the approved OJT lines it was sent with.
+    const verified = me.applicationResume && Array.isArray(me.applicationResume.verifiedSkills) ? me.applicationResume.verifiedSkills : [];
+    return [...new Set((r?.savedAt ? (r.soft || []).concat(r.hard || []) : registered ? [] : JM_DEFAULT_SKILLS).concat(verified).map(x => String(x).toLowerCase()))];
 }
 // 40% course fit + 60% share of the job's skills found in the student's resume
 function jobMatch(job, me){

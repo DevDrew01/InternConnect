@@ -30,10 +30,12 @@ document.addEventListener('ic:student-ready',()=>{
     try{
       const fields=resume.fields || {};
       const context=['ed-objective','ed-workexp','ed-education','ed-thesisTitle','ed-thesisRole'].map(id=>fields[id] || '').filter(Boolean);
-      allTaskIds().forEach(id=>taskSubmissions(id).filter(report=>report.status==='Verified' && report.bullet && (report.email?report.email===me.email:report.name===me.name)).forEach(report=>context.push(report.bullet)));
+      allTaskIds().forEach(id=>taskSubmissions(id).filter(report=>report.email?report.email===me.email:report.name===me.name).forEach(report=>context.push(...resumeLines(report))));
+      // The student's own name, emails and student number never leave the page for embedding (PLAN.md D15).
+      const own=text=>window.ICCore.aiMatching.withoutOwnDetails(text,me);
       const base=String(window.IC_AI_API_BASE || (location.protocol==='https:'?'/ai-api':'http://'+(location.hostname || '127.0.0.1')+':8000')).replace(/\/$/,'');
       const response=await fetch(base+'/api/match/careers',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
-        body:JSON.stringify({student_skills:[...new Set([...(resume.hard || []),...(resume.soft || [])])].slice(0,200),resume_context:context.join('\n').slice(0,8000),limit:5})});
+        body:JSON.stringify({student_skills:[...new Set([...(resume.hard || []),...(resume.soft || [])].map(own).filter(Boolean))].slice(0,200),resume_context:context.map(own).filter(Boolean).join('\n').slice(0,8000),limit:5})});
       const body=await response.json();
       if(!response.ok) throw new Error(typeof body.detail==='string'?body.detail:'Career suggestions could not be loaded.');
       const matches=body.matches || [];

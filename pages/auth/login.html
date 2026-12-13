@@ -3,12 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js https://cdn.jsdelivr.net/npm/jspdf-autotable@3.5.31/dist/jspdf.plugin.autotable.min.js https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/ https://fonts.googleapis.com; font-src 'self' https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/ https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; frame-src blob:; connect-src 'self' http://127.0.0.1:8000 http://localhost:8000 http://127.0.0.1:8001 http://localhost:8001; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title>InternConnect - Sign In</title>
+    <link rel="icon" type="image/svg+xml" href="../../assets/img/favicon.svg">
     <script src="../../assets/js/theme.js?v=20261030-partner-theme"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../../assets/css/styles.css?v=20261030-structured-work">
+    <link rel="stylesheet" href="../../assets/css/styles.css?v=20261126-profile">
+    <link rel="stylesheet" href="../../assets/css/tailwind.css?v=20261205-school">
 </head>
 
 <!-- Color Scheme -->
@@ -23,6 +25,7 @@
             <div class="glow-a absolute -top-20 -right-20 w-72 h-72 rounded-full blur-3xl"></div>
             <div class="glow-b absolute bottom-0 left-0 w-64 h-64 rounded-full blur-3xl"></div>
             <div class="flex items-center gap-2.5 relative">
+                <a data-auth-back href="#" aria-label="Back" title="Back" class="hidden w-11 h-11 -ml-3 flex-shrink-0 flex items-center justify-center rounded-full hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
                 <div class="w-9 h-9 rounded-lg flex items-center justify-center">
                     <i class="fa-solid fa-link text-sm"></i>
                 </div>
@@ -32,16 +35,15 @@
                 <p class="text-2xl font-semibold leading-snug">Bridging Academic Experience and Industry Demands</p>
                 <p class="text-[12.5px] text-slate-400 mt-3">Built for educational institutions — students, OJT coordinators, and industry partners.</p>
             </div>
-            <div class="text-[11px] text-slate-500 relative">© 2026 InternConnect — AI-Powered Internship Monitoring Portal</div>
+            <div class="text-[11px] text-slate-500 relative">© 2026 InternConnect — AI-Assisted Internship Monitoring Portal</div>
         </div>
 
         <!-- Login Form -->
         <div class="flex-1 flex items-center justify-center p-6 lg:p-10 bg-slate-50">
-            <div id="loginForm" class="w-full max-w-sm" style="visibility:hidden">
+            <div id="loginForm" class="w-full max-w-sm">
                 <div id="loginLoading" class="login-skeleton" role="status" aria-label="Signing in, please wait" hidden>
                     <div class="login-skeleton-title" aria-hidden="true"></div>
                     <div class="login-skeleton-caption" aria-hidden="true"></div>
-                    <div class="login-skeleton-pills" aria-hidden="true"></div>
                     <div class="login-skeleton-label" aria-hidden="true"></div>
                     <div class="login-skeleton-field" aria-hidden="true"></div>
                     <div class="login-skeleton-label" aria-hidden="true"></div>
@@ -59,14 +61,7 @@
                 </div>
 
                 <h2 class="text-xl font-bold text-slate-900">Sign in</h2>
-                <p class="text-[12.5px] text-slate-500 mt-1 mb-5">Choose your account type to continue.</p>
-
-                <!-- Role Switcher -->
-                <div id="roleSwitcher" class="grid grid-cols-3 gap-1.5 bg-slate-200/70 rounded-lg p-1 mb-5">
-                    <button data-role="student" class="role-btn text-[12px] font-semibold py-1.5 rounded-md transition">Student</button>
-                    <button data-role="coordinator" class="role-btn text-[12px] font-semibold py-1.5 rounded-md transition">Coordinator</button>
-                    <button data-role="partnercompany" class="role-btn text-[12px] font-semibold py-1.5 rounded-md transition">Partner Company</button>
-                </div>
+                <p class="text-[12.5px] text-slate-500 mt-1 mb-5">Enter your email and password to continue.</p>
 
                 <!-- Error Message -->
                 <div id="loginError" class="hidden items-center gap-2 bg-red-50 border border-red-200 text-red-600 text-[12px] rounded-md px-3 py-2.5 mb-4">
@@ -77,12 +72,12 @@
                 <!-- Email and Password -->
                 <div class="space-y-3.5">
                     <div>
-                        <label id="loginEmailLabel" class="text-[12px] font-medium text-slate-600 block mb-1">School email</label>
-                        <input id="loginEmail" type="text" placeholder="juandelacruz@sjxc.edu.ph" class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
+                        <label for="loginEmail" id="loginEmailLabel" class="text-[12px] font-medium text-slate-600 block mb-1">Email</label>
+                        <input id="loginEmail" type="email" autocomplete="username" placeholder="name@example.com" class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
                     </div>
                     <div>
-                        <label class="text-[12px] font-medium text-slate-600 block mb-1">Password</label>
-                        <input id="loginPassword" type="password" placeholder="••••••••" class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
+                        <label for="loginPassword" class="text-[12px] font-medium text-slate-600 block mb-1">Password</label>
+                        <input id="loginPassword" autocomplete="current-password" type="password" placeholder="••••••••" class="w-full border border-slate-300 rounded-md px-3 py-2.5 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
                     </div>
                     <div class="flex items-center justify-between text-[11.5px]">
                         <label class="flex items-center gap-1.5 text-slate-500"><input type="checkbox" class="w-3.5 h-3.5 rounded border-slate-300"> Remember me</label>
@@ -90,41 +85,92 @@
                     </div>
 
                     <!-- Buttons -->
-                    <button id="loginSubmitBtn" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-[13.5px] font-semibold py-2.5 rounded-md transition">Continue as <span id="roleLabel">Student</span></button>
+                    <button id="loginSubmitBtn" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-[13.5px] font-semibold py-2.5 rounded-md transition">Sign in</button>
                     <button id="goToRegisterLink" type="button" class="w-full bg-white hover:bg-slate-50 text-slate-900 text-[13.5px] font-semibold py-2.5 rounded-md transition border border-slate-300">Create an Account</button>
                 </div>
+                </div>
+                <div id="signupChoice" class="hidden">
+                    <div class="flex items-center gap-2 mb-6 lg:hidden">
+                        <a href="#" aria-label="Back" title="Back" class="w-11 h-11 -ml-3 flex-shrink-0 flex items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
+                        <div class="text-slate-900"><i class="fa-solid fa-link text-xs" aria-hidden="true"></i></div>
+                        <span class="font-bold text-slate-900">InternConnect</span>
+                    </div>
+                    <div class="signup-progress" data-signup-progress></div>
+                    <h2 tabindex="-1" class="text-xl font-bold text-slate-900 focus:outline-none">Create an account</h2>
+                    <p class="text-[12.5px] text-slate-500 mt-1 mb-5">Who is this account for?</p>
+                    <div class="grid grid-cols-3 gap-2">
+                        <a href="register-student-1.html?as=intern" class="flex flex-col items-center justify-center text-center gap-2 min-h-[160px] border border-slate-300 rounded-xl bg-white px-2 py-5 hover:border-sky-600 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 transition">
+                            <i class="fa-solid fa-user-graduate text-2xl text-sky-600" aria-hidden="true"></i>
+                            <span class="text-[14px] font-semibold text-slate-900">Intern</span>
+                            <span class="text-[11.5px] text-slate-500">Students on internship</span>
+                        </a>
+                        <a href="register-student-2.html?as=alumni" class="flex flex-col items-center justify-center text-center gap-2 min-h-[160px] border border-slate-300 rounded-xl bg-white px-2 py-5 hover:border-sky-600 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 transition">
+                            <i class="fa-solid fa-medal text-2xl text-sky-600" aria-hidden="true"></i>
+                            <span class="text-[14px] font-semibold text-slate-900">Alumni</span>
+                            <span class="text-[11.5px] text-slate-500">Graduates looking for work</span>
+                        </a>
+                        <a href="#create-organization" class="flex flex-col items-center justify-center text-center gap-2 min-h-[160px] border border-slate-300 rounded-xl bg-white px-3 py-5 hover:border-sky-600 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 transition">
+                            <i class="fa-solid fa-building text-2xl text-sky-600" aria-hidden="true"></i>
+                            <span class="text-[14px] font-semibold text-slate-900">Organization</span>
+                            <span class="text-[11.5px] text-slate-500">Schools and companies</span>
+                        </a>
+                    </div>
+                </div>
+                <div id="signupOrganization" class="hidden">
+                    <div class="flex items-center gap-2 mb-6 lg:hidden">
+                        <a href="#create" aria-label="Back" title="Back" class="w-11 h-11 -ml-3 flex-shrink-0 flex items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
+                        <div class="text-slate-900"><i class="fa-solid fa-link text-xs" aria-hidden="true"></i></div>
+                        <span class="font-bold text-slate-900">InternConnect</span>
+                    </div>
+                    <div class="signup-progress" data-signup-progress></div>
+                    <h2 tabindex="-1" class="text-xl font-bold text-slate-900 focus:outline-none">Organization</h2>
+                    <p class="text-[12.5px] text-slate-500 mt-1 mb-5">Which kind of organization?</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <a href="register-coordinator-1.html" class="flex flex-col items-center justify-center text-center gap-2 min-h-[160px] border border-slate-300 rounded-xl bg-white px-3 py-5 hover:border-sky-600 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 transition">
+                            <i class="fa-solid fa-chalkboard-user text-2xl text-sky-600" aria-hidden="true"></i>
+                            <span class="text-[14px] font-semibold text-slate-900">School Coordinator</span>
+                            <span class="text-[11.5px] text-slate-500">Manage your interns</span>
+                        </a>
+                        <a href="register-partner-1.html" class="flex flex-col items-center justify-center text-center gap-2 min-h-[160px] border border-slate-300 rounded-xl bg-white px-3 py-5 hover:border-sky-600 hover:bg-sky-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 transition">
+                            <i class="fa-solid fa-handshake text-2xl text-sky-600" aria-hidden="true"></i>
+                            <span class="text-[14px] font-semibold text-slate-900">Partnered Company</span>
+                            <span class="text-[11.5px] text-slate-500">Post internships</span>
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </section>
-<script src="../../assets/js/auth/login-role.js"></script>
+
 
 <!-- Toast Container -->
 <div id="toastContainer"></div>
 
 <script src="../../assets/js/core/dialogs.js"></script>
 <script src="../../assets/js/core/discard-guard.js"></script>
-<script src="../../assets/js/core/navigation.js"></script>
-<script src="../../assets/js/core/ui.js"></script>
+<script src="../../assets/js/core/navigation.js?v=20261129-noadmin"></script>
+<script src="../../assets/js/core/ui.js?v=20261202-toast"></script>
 <script src="../../assets/js/core/text.js"></script>
-<script src="../../assets/js/core/accounts.js"></script>
-<script src="../../assets/js/core/tasks.js"></script>
-<script src="../../assets/js/core/vault.js"></script>
-<script src="../../assets/js/core/holidays.js"></script>
-<script src="../../assets/js/core/attendance.js"></script>
+<script src="../../assets/js/core/accounts.js?v=20261205-school"></script>
+<script src="../../assets/js/core/tasks.js?v=20261130-bullets"></script>
+<script src="../../assets/js/core/vault.js?v=20261201-managed"></script>
+<script src="../../assets/js/core/holidays.js?v=20261126-profile"></script>
+<script src="../../assets/js/core/attendance.js?v=20261205-school"></script>
 <script src="../../assets/js/core/audit.js"></script>
-<script src="../../assets/js/core/placements.js"></script>
+<script src="../../assets/js/core/placements.js?v=20261201-managed"></script>
 <script src="../../assets/js/core/retention.js"></script>
 <script src="../../assets/js/core/calendar.js?v=20261030-fast-picker"></script>
-<script src="../../assets/js/core/shell.js"></script>
+<script src="../../assets/js/core/shell.js?v=20261126-profile"></script>
 <script src="../../assets/js/script.js"></script><script src="../../assets/js/core/date.js"></script>
-<script src="../../assets/js/core/postings-api.js?v=20261030-shared-letters"></script>
-<script src="../../assets/js/core/shared-letters.js?v=20261030"></script>
-<script src="../../assets/js/core/jobs.js"></script>
-<script src="../../assets/js/auth/common.js"></script>
+<script src="../../assets/js/core/postings-api.js?v=20261210-deletion"></script>
+<script src="../../assets/js/core/shared-letters.js?v=20261202-approval"></script>
+<script src="../../assets/js/core/jobs.js?v=20261209-stage2"></script>
+<script src="../../assets/js/core/school.js?v=20261205-school"></script>
+<script src="../../assets/js/auth/common.js?v=20261210-alumni"></script>
 <script src="../../assets/js/auth/password-ui.js"></script>
 <script src="../../assets/js/auth/login-lockout.js"></script>
-<script src="../../assets/js/auth/sign-in.js"></script>
+<script src="../../assets/js/auth/signup-progress.js?v=20261128-back"></script>
+<script src="../../assets/js/auth/sign-in.js?v=20261203-cookie"></script>
 </body>
 </html>

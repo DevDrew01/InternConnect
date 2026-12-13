@@ -29,7 +29,7 @@
   }
 
   // Personal resumes use a separate layout from school-branded OJT documents.
-  async function exportStudentResumePdf(filename, name, contact, sections, photo, toast, workExperiences=[], education=null){
+  async function exportStudentResumePdf(filename, name, contact, sections, photo, toast, workExperiences=[], education=null, stamp=null){
     const Pdf = window.jspdf?.jsPDF;
     if(!Pdf) return toast('The PDF library could not load. Please try again.', 'warn');
     const doc = new Pdf({unit:'pt', format:'a4'});
@@ -166,6 +166,16 @@
       });
       y+=sectionGap;
     });
+    // Code and date on every page (PLAN.md Phase 16, step 16E): a partner or coordinator types it in InternConnect to see the true verified lines.
+    if(stamp){
+      const pages=doc.internal.getNumberOfPages();
+      for(let number=1;number<=pages;number++){
+        doc.setPage(number);
+        doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(100,116,139);
+        doc.text('InternConnect resume code '+stamp.code+' · made '+stamp.issuedOn+' · Partner companies can check this code in InternConnect to see the coordinator-verified lines.',width/2,height-18,{align:'center',maxWidth:usable});
+      }
+      doc.setTextColor(0,0,0);
+    }
     doc.save(filename);
   }
 

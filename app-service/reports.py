@@ -2,12 +2,14 @@
 import json
 import re
 from datetime import timedelta
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field, model_validator
 from db import database
 from student_auth import student
+from alumni import intern
 from coordinator_auth import coordinator
 from audit import record_report
+from resume_bullets import approved_bullets, generate
 
 router=APIRouter()
 
@@ -29,7 +31,7 @@ def bullet(raw):
 
 
 @router.post('/api/student/tasks/{task_id}/report')
-def submit(task_id:str,body:Submission,account=Depends(student)):
+def submit(task_id:str,body:Submission,account=Depends(intern)):
     with database() as connection:
         cursor=connection.cursor(dictionary=True)
         cursor.execute('SELECT payload FROM classwork_tasks WHERE id=%s AND class_code=%s FOR UPDATE',(task_id,account['class_code']))
@@ -57,7 +59,11 @@ def read(where,args):
         cursor=connection.cursor(dictionary=True)
         cursor.execute(QUERY+where+' ORDER BY r.submitted_at,r.student_id',args)
         reports=[]
-        for row in cursor.fetchall():
+        rows=cursor.fetchall()
+        approved={}
+        for item in approved_bullets(cursor,sorted({row['student_id'] for row in rows if row['status']=='Verified'})):
+            approved.setdefault((item['taskId'],item['studentId']),[]).append(item['text'])
+        for row in rows:
             task=json.loads(row['task_payload']) if isinstance(row['task_payload'],str) else row['task_payload']
             # UTC storage, Philippine calendar/time for display and due-date comparisons.
             submitted=row['submitted_at']+timedelta(hours=8)
@@ -67,7 +73,7 @@ def read(where,args):
             reports.append(dict(taskId=row['task_id'],taskTitle=task['title'],email=row['email'],name=row['name'],
                 raw=row['raw'],bullet=row['bullet'],company=row['company'] or '',date=date,status=row['status'],
                 feedback=row['feedback'],score=row['score'],gradeFeedback=row['grade_feedback'],version=row['version'],
-                late=late,databaseReport=True,meta=date+' · '+(row['company'] or 'Not placed')+(' · Late' if late else '')))
+                late=late,databaseReport=True,approvedBullets=approved.get((row['task_id'],row['student_id']),[]),meta=date+' · '+(row['company'] or 'Not placed')+(' · Late' if late else '')))
         return {'reports':reports}
 
 
@@ -90,7 +96,7 @@ class Decision(BaseModel):
 
 
 @router.put('/api/coordinator/tasks/{task_id}/report')
-def decide(task_id:str,body:Decision,account=Depends(coordinator)):
+def decide(task_id:str,body:Decision,account=Depends(coordinator),background:BackgroundTasks=None):
     with database() as connection:
         cursor=connection.cursor(dictionary=True)
         cursor.execute('SELECT t.payload FROM classwork_tasks t JOIN coordinator_batches o ON o.class_code=t.class_code WHERE t.id=%s AND o.coordinator_id=%s FOR UPDATE',(task_id,account['id']))
@@ -120,4 +126,6 @@ def decide(task_id:str,body:Decision,account=Depends(coordinator)):
                 action+=' and graded'
             record_report(cursor,task_id,'coordinator',account['id'],report['student_id'],
                           action+(' ('+str(body.score)+' points)' if body.score is not None else ''))
+    if body.status=='Verified' and background is not None:
+        background.add_task(generate,task_id,report['student_id'])   # after the approval is saved
     return {'ok':True}

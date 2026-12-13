@@ -1,0 +1,20 @@
+# AI service (port 8000, localhost only). One worker: the model and the career index take about 1 GB of memory each.
+[Unit]
+Description=InternConnect AI service
+After=network.target
+
+[Service]
+User=internconnect
+Group=internconnect
+WorkingDirectory=/opt/internconnect/ai-service
+EnvironmentFile=/etc/internconnect/ai.env
+ExecStart=/opt/internconnect/ai-service/.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
