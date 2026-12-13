@@ -94,11 +94,13 @@
         const dateWidth=dates?doc.getTextWidth(dates)+12:0;
         doc.setFont('times','bold');
         const programs=education.program?doc.splitTextToSize(education.program,usable-dateWidth):[];
-        page(Math.max(1,Math.min(programs.length,2))*13.75+(education.school?12.5:0));
+        const courses=Array.isArray(education.courses)&&education.courses.length?'Relevant coursework: '+education.courses.join(', '):'';
+        page(Math.max(1,Math.min(programs.length,2))*13.75+(education.school?12.5:0)+(courses?12.5:0));
         if(dates)doc.text(dates,width-margin,y,{align:'right'});
         programs.forEach(line=>{page(13.75);doc.text(line,margin,y);y+=13.75;});
         if(!programs.length && dates)y+=13.75;
         if(education.school)write(education.school,10,false,usable,'italic');
+        if(courses)write(courses,10,false,usable);
       }else if(heading==='Summary' || heading==='Education'){
         write(value,bodySize,false);
       }else if(heading==='Work or Related Experience' && workExperiences.length){

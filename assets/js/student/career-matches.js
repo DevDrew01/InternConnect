@@ -29,7 +29,7 @@ document.addEventListener('ic:student-ready',()=>{
     const timer=setTimeout(()=>controller.abort(),90000);
     try{
       const fields=resume.fields || {};
-      const context=['ed-objective','ed-workexp','ed-education','ed-thesisTitle','ed-thesisRole'].map(id=>fields[id] || '').filter(Boolean);
+      const context=['ed-objective','ed-workexp','ed-education','ed-coursework','ed-thesisTitle','ed-thesisRole'].map(id=>fields[id] || '').filter(Boolean);
       allTaskIds().forEach(id=>taskSubmissions(id).filter(report=>report.email?report.email===me.email:report.name===me.name).forEach(report=>context.push(...resumeLines(report))));
       // The student's own name, emails and student number never leave the page for embedding (PLAN.md D15).
       const own=text=>window.ICCore.aiMatching.withoutOwnDetails(text,me);

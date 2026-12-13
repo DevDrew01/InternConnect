@@ -18,9 +18,9 @@ function initStudentJobs({currentUserRecord, isAlumni, session, show, hide, toas
     const line = document.getElementById('jobsSubtitle'); if(!line) return;
     line.textContent = verifiedMatch.stage === 2
       ? (verifiedMatch.skills.length
-          ? 'Ranked by semantic match to your self-declared skills and ' + verifiedMatch.skills.length + ' skill' + (verifiedMatch.skills.length === 1 ? '' : 's') + ' named in your coordinator-approved OJT lines.'
-          : 'Ranked by semantic match to your self-declared skills. Your approved OJT lines name no extra skills.')
-      : 'Ranked by semantic match to your self-declared skills.';
+          ? 'Ranked by semantic match to your self-declared skills, coursework and ' + verifiedMatch.skills.length + ' skill' + (verifiedMatch.skills.length === 1 ? '' : 's') + ' named in your coordinator-approved OJT lines.'
+          : 'Ranked by semantic match to your self-declared skills and coursework. Your approved OJT lines name no extra skills.')
+      : 'Ranked by semantic match to your self-declared skills and coursework.';
   }
   const aiClient = () => window.ICCore.aiMatching;
   let studentLocation = null;

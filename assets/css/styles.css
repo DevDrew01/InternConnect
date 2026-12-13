@@ -118,6 +118,7 @@ body[data-page="jobs"] #sidebar .nav-link[data-tab="jobs"] i{color:var(--b400);}
 .resume-document #pv-customsections:empty{display:none;}
 .resume-document #pv-education{white-space:normal;}
 .resume-document .resume-education-school{font-size:10pt;font-style:italic;line-height:1.4;margin-top:2px;overflow-wrap:anywhere;}
+.resume-document .resume-education-courses{font-size:10pt;line-height:1.4;margin-top:2px;overflow-wrap:anywhere;}
 .resume-work-action{font:500 12px Inter,system-ui,sans-serif;color:#525252;background:#fff;border:1px solid #d4d4d4;border-radius:6px;padding:6px 10px;cursor:pointer;}
 .resume-work-action:hover{border-color:#737373;}
 .resume-work-edit{border:1px solid #e2e8f0;border-radius:6px;padding:12px;}
