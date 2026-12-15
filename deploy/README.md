@@ -148,7 +148,7 @@ Run these in `/opt/internconnect` as the `internconnect` user with the settings 
 - Run the speed check on the server for Chapter 4 (PLAN.md row 41); the development PC numbers are not the pilot's.
 - Agree who looks after the server, who holds the secrets, and who answers when it is down (D20, administrators).
 
-## 8. Encryption key for photos and scanned files
+## 8. Encryption key for photos, coordinates and scanned files
 
 Make one key and keep it in `app.env` as `IC_DATA_KEY` (the API will not start in production without it):
 

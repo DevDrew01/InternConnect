@@ -1,13 +1,14 @@
-"""Encryption of stored photos and scanned files (PLAN.md row 33).
+"""Encryption of stored photos, scanned files and attendance coordinates (PLAN.md row 33).
 
-Only the big binary fields inside a stored record are encrypted (an attendance photo, a vault file or an
-agreement file); names, dates and hours stay readable so every SQL filter keeps working. A protected value is
-the text `enc1:` followed by a Fernet token (AES-128-CBC with an HMAC). Without `IC_DATA_KEY` nothing is
+Only chosen fields inside a stored record are encrypted (an attendance photo, where an intern timed in and out,
+a vault file or an agreement file); names, dates and hours stay readable so every SQL filter keeps working. A
+protected value is the text `enc1:` followed by a Fernet token (AES-128-CBC with an HMAC); a protected number
+starts `encn1:` so it comes back as a number. Without `IC_DATA_KEY` nothing is
 encrypted and the app behaves as before; a value saved before a key was set still reads as it is, and
 `manage.py encrypt-existing` protects such values. A protected value cannot be read without the key.
 
-`IC_DATA_KEY` is one Fernet key (`manage.py generate-data-key` makes one). Lose it and the protected photos and
-scans are gone for good: keep a copy apart from the database backups.
+`IC_DATA_KEY` is one Fernet key (`manage.py generate-data-key` makes one). Lose it and the protected photos,
+coordinates and scans are gone for good: keep a copy apart from the database backups.
 """
 import json
 import os
@@ -15,6 +16,7 @@ import os
 from cryptography.fernet import Fernet, InvalidToken
 
 PREFIX = 'enc1:'
+NUMBER_PREFIX = 'encn1:'
 
 
 class KeyMissing(RuntimeError):
@@ -40,28 +42,32 @@ def new_key():
 
 
 def is_protected(value):
-    return isinstance(value, str) and value.startswith(PREFIX)
+    return isinstance(value, str) and value.startswith((PREFIX, NUMBER_PREFIX))
 
 
 def protect(value):
-    """Encrypt a text value. Empty values, values already protected and a missing key are returned unchanged."""
-    if not isinstance(value, str) or not value or is_protected(value):
+    """Encrypt a text or a number. Empty values, values already protected and a missing key are returned unchanged."""
+    number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    if not number and (not isinstance(value, str) or not value or is_protected(value)):
         return value
     fernet = _fernet()
     if fernet is None:
         return value
-    return PREFIX + fernet.encrypt(value.encode()).decode()
+    text = json.dumps(value) if number else value
+    return (NUMBER_PREFIX if number else PREFIX) + fernet.encrypt(text.encode()).decode()
 
 
 def reveal(value):
-    """The original text of a protected value; anything else is returned unchanged."""
+    """The original text or number of a protected value; anything else is returned unchanged."""
     if not is_protected(value):
         return value
     fernet = _fernet()
     if fernet is None:
         raise KeyMissing('This record is encrypted but IC_DATA_KEY is not set.')
+    prefix = NUMBER_PREFIX if value.startswith(NUMBER_PREFIX) else PREFIX
     try:
-        return fernet.decrypt(value[len(PREFIX):].encode()).decode()
+        text = fernet.decrypt(value[len(prefix):].encode()).decode()
+        return json.loads(text) if prefix == NUMBER_PREFIX else text
     except InvalidToken:
         raise KeyMissing('This record could not be decrypted: IC_DATA_KEY is not the key it was saved with.')
 
@@ -89,7 +95,7 @@ def _as_dict(value):
 
 
 def encrypt_existing(cursor):
-    """Protect every photo and file saved before a key was set. Safe to repeat: protected values are skipped.
+    """Protect every photo, coordinate and file saved before a key was set. Safe to repeat: protected values are skipped.
     Needs a dictionary cursor. Returns the number of rows changed per table."""
     if not enabled():
         raise KeyMissing('Set IC_DATA_KEY first (manage.py generate-data-key makes one).')
@@ -97,7 +103,7 @@ def encrypt_existing(cursor):
     cursor.execute('SELECT student_id,work_date,payload FROM student_attendance')
     for row in cursor.fetchall():
         old = _as_dict(row['payload'])
-        new = protect_keys(old, PHOTO_KEYS)
+        new = protect_keys(old, ATTENDANCE_KEYS)
         if new != old:
             cursor.execute('UPDATE student_attendance SET payload=%s WHERE student_id=%s AND work_date=%s',
                            (json.dumps(new), row['student_id'], row['work_date']))
@@ -124,6 +130,8 @@ def encrypt_existing(cursor):
 
 FILE_KEYS = ('data',)
 PHOTO_KEYS = ('photoIn', 'photoOut')
+LOCATION_KEYS = ('lat', 'lng', 'latOut', 'lngOut')
+ATTENDANCE_KEYS = PHOTO_KEYS + LOCATION_KEYS
 
 
 def protect_file_json(text):
