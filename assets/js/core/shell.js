@@ -34,6 +34,109 @@ document.addEventListener('error', event => {
     if(img?.matches?.('img[data-profile-initials]')) img.replaceWith(document.createTextNode(img.dataset.profileInitials));
 }, true);
 
+/* ---------- "Your profile": click your photo or name to change the picture (all three roles) ---------- */
+const PHOTO_APIS = {student: 'ICStudentApi', coordinator: 'ICCoordinatorApi', partnercompany: 'ICPostingApi'};
+const PHOTO_LIMIT_BYTES = 5 * 1024 * 1024;
+
+// Centre-crop to a square and shrink, so the saved picture stays small.
+function squarePhoto(file){
+    return new Promise((resolve, reject) => {
+        const img = new Image(), url = URL.createObjectURL(file);
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 256;
+            const side = Math.min(img.width, img.height);
+            const context = canvas.getContext('2d');
+            context.fillStyle = '#ffffff';
+            context.fillRect(0, 0, 256, 256);
+            context.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
+            URL.revokeObjectURL(url);
+            resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable image')); };
+        img.src = url;
+    });
+}
+
+async function saveProfilePhoto(avatar){
+    const me = getJSON('ic_session', {}) || {};
+    if(me.databaseAccount) await window[PHOTO_APIS[me.role]].savePhoto(avatar);
+    const users = getJSON('ic_users', []);
+    users.forEach(user => { if(user.role === me.role && user.email?.toLowerCase() === me.email?.toLowerCase()) user.avatar = avatar; });
+    localStorage.setItem('ic_users', JSON.stringify(users));
+    localStorage.setItem('ic_session', JSON.stringify({...getJSON('ic_session', {}), avatar}));
+    renderProfilePictures();
+}
+
+function openProfileDialog(){
+    const me = getJSON('ic_session', null);
+    if(!me || !PHOTO_APIS[me.role]) return;
+    document.getElementById('profileDialog')?.remove();
+    const dialog = document.createElement('dialog');
+    dialog.id = 'profileDialog';
+    dialog.setAttribute('aria-labelledby', 'profileDialogTitle');
+    dialog.className = 'rounded-xl p-0 w-[calc(100%-32px)] max-w-xs shadow-xl';
+    const quiet = 'w-full min-h-[44px] text-[12.5px] font-medium rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400';
+    dialog.innerHTML = '<div class="p-5 text-center">'
+        + '<h2 id="profileDialogTitle" class="text-base font-bold text-slate-900">Your profile</h2>'
+        + '<div data-user="avatar" class="mx-auto mt-4 w-24 h-24 rounded-full bg-slate-200 flex items-center justify-center text-slate-600 text-xl font-semibold overflow-hidden"></div>'
+        + '<div class="mt-3 text-[13px] font-semibold text-slate-900 break-words">' + esc(me.name || '') + '</div>'
+        + '<div class="text-[11.5px] text-slate-500 break-all">' + esc(me.email || '') + '</div>'
+        + '<p data-photo-message role="status" class="mt-2 min-h-[18px] text-[11.5px] text-slate-500">PNG, JPG or WebP.</p>'
+        + '<button type="button" data-photo-change class="mt-2 w-full min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white text-[13px] font-semibold rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">Change photo</button>'
+        + '<button type="button" data-photo-remove class="mt-1 ' + quiet + ' text-red-600 hover:underline">Remove photo</button>'
+        + '<button type="button" data-photo-close class="' + quiet + ' text-slate-500 hover:text-slate-900">Close</button>'
+        + '<input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" data-photo-input>'
+        + '</div>';
+    document.body.appendChild(dialog);
+    const find = name => dialog.querySelector('[data-photo-' + name + ']');
+    const input = find('input'), message = find('message'), change = find('change'), remove = find('remove');
+    const say = (text, failed) => { message.textContent = text; message.classList.toggle('text-red-600', !!failed); };
+    const refresh = () => remove.classList.toggle('hidden', !getJSON('ic_session', {})?.avatar);
+    const save = async (avatar, done) => {
+        change.disabled = remove.disabled = true;
+        say('Saving...');
+        try{ await saveProfilePhoto(avatar); say(done); }
+        catch(error){ say(error.message || 'Could not save your photo. Please try again.', true); }
+        finally{ change.disabled = remove.disabled = false; refresh(); }
+    };
+    change.addEventListener('click', () => input.click());
+    remove.addEventListener('click', () => save('', 'Photo removed.'));
+    find('close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => dialog.remove());
+    input.addEventListener('change', async () => {
+        const file = input.files[0];
+        input.value = '';
+        if(!file) return;
+        if(!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > PHOTO_LIMIT_BYTES) return say('Choose a PNG, JPG or WebP photo under 5 MB.', true);
+        let avatar;
+        try{ avatar = await squarePhoto(file); }
+        catch(error){ return say('Could not read this photo. Please choose another one.', true); }
+        save(avatar, 'Photo saved.');
+    });
+    renderProfilePictures();
+    refresh();
+    dialog.showModal();
+}
+
+// The sidebar and header profile blocks open the dialog, by mouse or keyboard.
+function initProfileTriggers(){
+    if(!document.getElementById('sidebar')) return;
+    document.querySelectorAll('[data-user="avatar"]').forEach(box => {
+        const trigger = box.parentElement;
+        trigger.dataset.profileTrigger = '';
+        trigger.setAttribute('role', 'button');
+        trigger.setAttribute('tabindex', '0');
+        trigger.setAttribute('title', 'Your profile');
+    });
+}
+document.addEventListener('DOMContentLoaded', initProfileTriggers);
+if(document.readyState !== 'loading') initProfileTriggers();
+document.addEventListener('click', event => { if(event.target.closest?.('[data-profile-trigger]')) openProfileDialog(); });
+document.addEventListener('keydown', event => {
+    if((event.key === 'Enter' || event.key === ' ') && event.target.matches?.('[data-profile-trigger]')){ event.preventDefault(); openProfileDialog(); }
+});
+
 // "BS Computer Science" -> "BSCS"
 function programShort(program){
     const words = (program || '').split(/\s+/).filter(Boolean);

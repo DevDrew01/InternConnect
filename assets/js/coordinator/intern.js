@@ -230,7 +230,7 @@ if(!document.getElementById('internProfile')) return;
             openScheduleModal(p, 'Edit schedule of ' + p.name, (sched) => {
                 savePlacement(p.name, {schedule: sched});
                 logAudit('Updated the schedule of ' + p.name + ' (' + scheduleText(sched) + ')');
-                showToast('Schedule of ' + esc(p.name) + ' updated.', 'success');
+                showToast('Schedule of ' + p.name + ' updated.', 'success');
                 renderProfile(profileName);
             });
             return;
@@ -270,7 +270,7 @@ if(!document.getElementById('internProfile')) return;
         }
         const checks = getJSON(CHECKLIST_KEY, {});
         const key = p.name + '|' + btn.dataset.type;
-        if(btn.dataset.pfAct === 'verify'){ checks[key] = todayISO(); logAudit('Verified the ' + btn.dataset.type.toLowerCase() + ' of ' + p.name, 'Verified'); showToast(esc(btn.dataset.type) + ' verified.', 'success'); }
+        if(btn.dataset.pfAct === 'verify'){ checks[key] = todayISO(); logAudit('Verified the ' + btn.dataset.type.toLowerCase() + ' of ' + p.name, 'Verified'); showToast(btn.dataset.type + ' verified.', 'success'); }
         else delete checks[key];
         localStorage.setItem(CHECKLIST_KEY, JSON.stringify(checks));
         renderProfile(profileName);

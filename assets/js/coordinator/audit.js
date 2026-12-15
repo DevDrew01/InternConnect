@@ -27,8 +27,10 @@ window.ICCore.audit.rows = auditRows;
   audit.render();
   const btn = document.getElementById('exportAuditBtn');
   if (!btn) return;
+  const word = document.getElementById('exportAuditWordBtn');
+  const setReady = (ready) => { btn.disabled = !ready; if (word) word.disabled = !ready; };
   if(databaseAudit()){
-    btn.disabled = true;
+    setReady(false);
     const load = async () => {
       serverAuditRows = [];
       serverAuditState = 'loading';
@@ -37,21 +39,22 @@ window.ICCore.audit.rows = auditRows;
         const result = await window.ICCoordinatorApi.audit(activeClassCode());
         serverAuditRows = result.entries;
         serverAuditState = 'ready';
-        btn.disabled = false;
+        setReady(true);
       } catch(error) {
         serverAuditState = 'unavailable';
-        btn.disabled = true;
+        setReady(false);
       }
       audit.render();
     };
     document.addEventListener('ic:coordinator-ready', load, {once:true});
   }
-  btn.addEventListener('click', () => {
-    const label = 'PDF';
-    try { if (!audit.exportPdf()) return; }
+  const run = async (label, make) => {
+    try { if (!(await make())) return; }
     catch (err) { console.error(err); showToast('Could not create the file. Please try again.', 'warn'); return; }
     if(!databaseAudit()) audit.log('Exported the audit trail log (' + label + ')');
     audit.render();
     showToast('Audit log downloaded as ' + label + '.', 'success');
-  });
+  };
+  btn.addEventListener('click', () => run('PDF', audit.exportPdf));
+  if (word) word.addEventListener('click', () => run('Word', audit.exportWord));
 })();

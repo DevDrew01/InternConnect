@@ -120,6 +120,89 @@ CREATE TABLE IF NOT EXISTS narrative_reports (
  FOREIGN KEY(student_id) REFERENCES student_accounts(id),
  FOREIGN KEY(reviewed_by) REFERENCES coordinator_accounts(id)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_drafts (
+ task_id VARCHAR(64) NOT NULL, student_id BIGINT NOT NULL, report_version INT NOT NULL,
+ method VARCHAR(30) NOT NULL, bullet_count INT NOT NULL, created_at DATETIME NOT NULL,
+ PRIMARY KEY(task_id,student_id,report_version),
+ FOREIGN KEY(task_id,student_id) REFERENCES narrative_reports(task_id,student_id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_bullets (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, task_id VARCHAR(64) NOT NULL, student_id BIGINT NOT NULL,
+ report_version INT NOT NULL, position INT NOT NULL, source_text TEXT NOT NULL, draft VARCHAR(500) NOT NULL,
+ final_text VARCHAR(500) NOT NULL, skills JSON NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+ accuracy TINYINT NULL, clarity TINYINT NULL, professionalism TINYINT NULL, unsupported BOOLEAN NULL,
+ created_at DATETIME NOT NULL, decided_by BIGINT NULL, decided_at DATETIME NULL,
+ UNIQUE KEY(task_id,student_id,report_version,position),
+ FOREIGN KEY(task_id,student_id,report_version) REFERENCES resume_drafts(task_id,student_id,report_version),
+ FOREIGN KEY(decided_by) REFERENCES coordinator_accounts(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_skipped (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, task_id VARCHAR(64) NOT NULL, student_id BIGINT NOT NULL,
+ report_version INT NOT NULL, position INT NOT NULL, source_text TEXT NOT NULL, reason VARCHAR(30) NOT NULL,
+ skills JSON NOT NULL, bullet_id BIGINT NULL, created_at DATETIME NOT NULL,
+ UNIQUE KEY(task_id,student_id,report_version,position),
+ FOREIGN KEY(task_id,student_id,report_version) REFERENCES resume_drafts(task_id,student_id,report_version),
+ FOREIGN KEY(bullet_id) REFERENCES resume_bullets(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_bullet_seals (
+ bullet_id BIGINT PRIMARY KEY, student_id BIGINT NOT NULL, task_id VARCHAR(64) NOT NULL,
+ content_hash CHAR(64) NOT NULL, sealed_at DATETIME NOT NULL, INDEX seal_student (student_id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_bullet_checks (
+ bullet_id BIGINT PRIMARY KEY, warnings JSON NOT NULL, checked JSON NOT NULL, reason VARCHAR(300) NOT NULL
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_bullet_corrections (
+ bullet_id BIGINT PRIMARY KEY, action VARCHAR(10) NOT NULL, new_bullet_id BIGINT NULL, reason VARCHAR(300) NOT NULL,
+ decided_by BIGINT NOT NULL, decided_at DATETIME NOT NULL, request_id BIGINT NULL, content_hash CHAR(64) NULL,
+ UNIQUE KEY(new_bullet_id), FOREIGN KEY(bullet_id) REFERENCES resume_bullets(id),
+ FOREIGN KEY(new_bullet_id) REFERENCES resume_bullets(id), FOREIGN KEY(decided_by) REFERENCES coordinator_accounts(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_correction_requests (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, student_id BIGINT NOT NULL, task_id VARCHAR(64) NOT NULL, bullet_id BIGINT NULL,
+ skipped_id BIGINT NULL, message VARCHAR(500) NOT NULL, status VARCHAR(10) NOT NULL DEFAULT 'Open', open_key VARCHAR(30) NULL,
+ answer VARCHAR(300) NOT NULL DEFAULT '', created_at DATETIME NOT NULL, decided_by BIGINT NULL, decided_at DATETIME NULL,
+ UNIQUE KEY(open_key), INDEX request_student (student_id,created_at), FOREIGN KEY(student_id) REFERENCES student_accounts(id),
+ FOREIGN KEY(bullet_id) REFERENCES resume_bullets(id), FOREIGN KEY(skipped_id) REFERENCES resume_skipped(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_codes (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, code CHAR(12) NOT NULL, student_id BIGINT NOT NULL, bullet_lines JSON NOT NULL,
+ created_at DATETIME NOT NULL, withdrawn_at DATETIME NULL, UNIQUE KEY(code), INDEX code_student (student_id,created_at),
+ FOREIGN KEY(student_id) REFERENCES student_accounts(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS program_settings (
+ program VARCHAR(150) PRIMARY KEY, required_hours INT NOT NULL, updated_by BIGINT NOT NULL, updated_at DATETIME NOT NULL,
+ FOREIGN KEY(updated_by) REFERENCES coordinator_accounts(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resume_bullet_display (
+ student_id BIGINT PRIMARY KEY, payload JSON NOT NULL, updated_at DATETIME NOT NULL,
+ FOREIGN KEY(student_id) REFERENCES student_accounts(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS vault_verifications (
+ letter_id BIGINT NOT NULL, version INT NOT NULL, verified_by BIGINT NOT NULL, verified_at DATETIME NOT NULL,
+ PRIMARY KEY(letter_id,version), FOREIGN KEY(verified_by) REFERENCES coordinator_accounts(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS vault_change_requests (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, company_id BIGINT NOT NULL, target VARCHAR(10) NOT NULL, target_id BIGINT NOT NULL,
+ action VARCHAR(10) NOT NULL, requested_by_role VARCHAR(20) NOT NULL, requested_by_id BIGINT NOT NULL,
+ state VARCHAR(10) NOT NULL DEFAULT 'pending', created_at DATETIME NOT NULL, decided_at DATETIME NULL, decided_by BIGINT NULL,
+ INDEX request_company (company_id,state), INDEX request_target (target,target_id),
+ FOREIGN KEY(company_id) REFERENCES companies(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS managed_companies (
+ company_id BIGINT PRIMARY KEY, industry VARCHAR(150) NOT NULL DEFAULT '', contact VARCHAR(200) NOT NULL DEFAULT '',
+ created_by BIGINT NOT NULL, created_at DATETIME NOT NULL,
+ FOREIGN KEY(company_id) REFERENCES companies(id), FOREIGN KEY(created_by) REFERENCES coordinator_accounts(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS company_agreements (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, company_id BIGINT NOT NULL, valid_until DATE NOT NULL, payload JSON NOT NULL,
+ owner_role VARCHAR(20) NOT NULL, owner_id BIGINT NOT NULL, uploaded_at DATETIME NOT NULL,
+ verified_by BIGINT NULL, verified_at DATETIME NULL, INDEX agreement_company (company_id),
+ FOREIGN KEY(company_id) REFERENCES companies(id), FOREIGN KEY(verified_by) REFERENCES coordinator_accounts(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS placement_completions (
+ student_id BIGINT PRIMARY KEY, completed_by BIGINT NOT NULL, completed_at DATETIME NOT NULL,
+ FOREIGN KEY(student_id) REFERENCES student_accounts(id), FOREIGN KEY(completed_by) REFERENCES coordinator_accounts(id)
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS notification_receipts (
  role VARCHAR(20) NOT NULL, account_id BIGINT NOT NULL, event_id CHAR(64) NOT NULL,
  read_at DATETIME NOT NULL, PRIMARY KEY(role,account_id,event_id)
@@ -130,10 +213,35 @@ CREATE TABLE IF NOT EXISTS audit_events (
  resource_id VARCHAR(64) NOT NULL, action VARCHAR(200) NOT NULL, status VARCHAR(30) NOT NULL,
  created_at DATETIME NOT NULL, INDEX audit_batch_id (class_code,id)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS student_alumni (
+ student_id BIGINT PRIMARY KEY, source VARCHAR(20) NOT NULL, state VARCHAR(20) NOT NULL DEFAULT 'pending',
+ graduation_year SMALLINT NOT NULL, requested_at DATETIME NOT NULL, decided_at DATETIME NULL, decided_by BIGINT NULL,
+ FOREIGN KEY (student_id) REFERENCES student_accounts(id)
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS vault_letters (
  id BIGINT AUTO_INCREMENT PRIMARY KEY, company_id BIGINT NOT NULL, student_id BIGINT NOT NULL,
  kind VARCHAR(20) NOT NULL, payload JSON NOT NULL, history JSON NOT NULL,
  owner_role VARCHAR(20) NOT NULL, owner_id BIGINT NOT NULL, version INT NOT NULL,
  updated_at DATETIME NOT NULL, UNIQUE KEY student_company_letter(company_id,student_id,kind),
  FOREIGN KEY(company_id) REFERENCES companies(id), FOREIGN KEY(student_id) REFERENCES student_accounts(id)
+) ENGINE=InnoDB;
+-- Emailed sign-up codes (email_codes.py, PLAN.md D12). Only hashes of codes and tokens are kept.
+CREATE TABLE IF NOT EXISTS email_codes (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT, email VARCHAR(254) NOT NULL, code_hash CHAR(64) NOT NULL,
+ attempts INT NOT NULL DEFAULT 0, sent_at DATETIME NOT NULL, expires_at DATETIME NOT NULL,
+ token_hash CHAR(64) NULL, token_expires_at DATETIME NULL, used_at DATETIME NULL,
+ INDEX email_codes_email (email, sent_at), UNIQUE KEY email_codes_token (token_hash)
+) ENGINE=InnoDB;
+
+-- Interns whose personal data was removed 5 years after graduation (retention.py, PLAN.md Phase 13D, D8).
+CREATE TABLE IF NOT EXISTS retention_removals (
+ student_id BIGINT PRIMARY KEY, graduated_on DATE NOT NULL, removed_at DATETIME NOT NULL,
+ FOREIGN KEY (student_id) REFERENCES student_accounts(id)
+) ENGINE=InnoDB;
+
+-- Alumni data deletion requests, approved or held by the coordinator (deletion_requests.py, PLAN.md row 34).
+CREATE TABLE IF NOT EXISTS data_deletion_requests (
+ student_id BIGINT PRIMARY KEY, state VARCHAR(10) NOT NULL, hold_reason VARCHAR(300) NOT NULL DEFAULT '',
+ requested_at DATETIME NOT NULL, held_at DATETIME NULL, processed_at DATETIME NULL, decided_by BIGINT NULL,
+ FOREIGN KEY (student_id) REFERENCES student_accounts(id), FOREIGN KEY (decided_by) REFERENCES coordinator_accounts(id)
 ) ENGINE=InnoDB;

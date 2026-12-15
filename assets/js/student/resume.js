@@ -46,6 +46,8 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
     const educationDates=document.createElement('span');educationDates.className='resume-work-dates';educationDates.textContent=educationRange(educationFields);
     educationHeading.append(program,educationDates);education.appendChild(educationHeading);
     const school=document.createElement('div');school.className='resume-education-school';school.textContent=educationFields['ed-educationSchool'];education.appendChild(school);
+    const courses=courseList(get('ed-coursework')?.value);
+    if(courses.length){ const list=document.createElement('div');list.className='resume-education-courses';list.textContent='Relevant coursework: '+courses.join(', ');education.appendChild(list); }
     ['pv-objective','pv-education'].forEach(id=>{
       const content=get(id);
       content.parentElement.style.display=content.textContent.trim()?'':'none';
@@ -111,6 +113,9 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
     get('pv-softskills').innerHTML=skillColumns(soft);
     get('pv-hardskills').innerHTML=skillColumns(hard);
   }
+
+  // The sample chips written in the page have no inline handler (the Content-Security-Policy blocks those), so one listener removes them.
+  document.addEventListener('click', e => { const button = e.target.closest('[data-remove-chip]'); if(button) button.closest('.tag-chip')?.remove(); });
 
   function wireTagInput(inputId, chipClass){
     const input=document.getElementById(inputId); if(!input) return;
@@ -181,7 +186,7 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
     // Self-declared profile is saved per student (ic_resume); Job Matching reads the skills from here
     const me = getJSON('ic_session', {}), key = (me.email || me.name || '').toLowerCase(), $r = id => document.getElementById(id);
     const escR = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const FIELDS = ['ed-name', 'ed-phone', 'ed-email', 'ed-objective', 'ed-workexp', 'ed-education', 'ed-educationProgram', 'ed-educationSchool', 'ed-thesisTitle', 'ed-thesisRole', 'ed-volunteer', 'ed-awards', ...['work','education','project'].flatMap(prefix=>['ed-'+prefix+'Start','ed-'+prefix+'End'])];
+    const FIELDS = ['ed-name', 'ed-phone', 'ed-email', 'ed-objective', 'ed-workexp', 'ed-education', 'ed-educationProgram', 'ed-educationSchool', 'ed-coursework', 'ed-thesisTitle', 'ed-thesisRole', 'ed-volunteer', 'ed-awards', ...['work','education','project'].flatMap(prefix=>['ed-'+prefix+'Start','ed-'+prefix+'End'])];
     const chipsOf = box => [...document.querySelectorAll('#' + box + ' .tag-chip')].map(c => (c.childNodes[0]?.textContent || '').trim()).filter(Boolean);
     const langs = () => [...document.querySelectorAll('#resume-edit .gap-x-5 input')];
     let saveQueue = Promise.resolve();
@@ -305,6 +310,7 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
       if(!datesValid()) return;
       const d = collect();
       if(!d.hard.length) return toast('Add at least 1 hard skill.', 'warn');
+      if(d.custom.some(c => reservedResumeTitle(c.title))) return toast(RESERVED_TITLE_MESSAGE, 'warn');
       const button = $r('saveSkillsBtn');
       if(button.disabled) return;
       button.disabled = true;
@@ -312,10 +318,43 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
         if(await savePart(d)){ renderResumePreview(); $r('saveSkillsMicrocopy')?.classList.remove('hidden'); toast('Saved. Your resume preview has been updated.', 'success'); }
       }finally{ button.disabled = false; }
     });
-    $r('exportResumePdfBtn')?.addEventListener('click', () => {
-      if(!datesValid()) return;
+    // Codes printed on exported PDFs (PLAN.md Phase 16, step 16E). A partner or coordinator types one to see the true verified lines.
+    async function renderCodes(){
+      const box = $r('resumeCodes');
+      if(!box || !me.databaseAccount) return;
+      let codes = [];
+      try { codes = (await window.ICStudentApi.resumeCodes()).codes || []; } catch(error){ return; }
+      box.classList.toggle('hidden', !codes.length);
+      $r('resumeCodesCount').textContent = codes.filter(c => !c.withdrawnOn).length;
+      $r('resumeCodesList').innerHTML = codes.map(c => '<li class="flex flex-wrap items-center justify-between gap-2 py-2">'
+        + '<div class="text-[12.5px] text-slate-700"><span class="font-mono font-semibold tracking-wide">' + escR(c.code) + '</span>'
+        + '<span class="text-[11px] text-slate-400 ml-2">' + escR('made ' + formatDate(c.issuedOn) + ' · ' + c.lines + ' verified line' + (c.lines === 1 ? '' : 's')) + '</span></div>'
+        + (c.withdrawnOn ? '<span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">' + escR('Withdrawn ' + formatDate(c.withdrawnOn)) + '</span>'
+          : '<button type="button" data-withdraw-code="' + escR(c.code) + '" class="text-[11.5px] font-medium text-red-600 hover:text-red-700">Withdraw</button>') + '</li>').join('');
+    }
+    $r('resumeCodesList')?.addEventListener('click', async event => {
+      const button = event.target.closest('[data-withdraw-code]');
+      if(!button) return;
+      const code = button.dataset.withdrawCode;
+      if(!await askConfirm('Withdraw code ' + code + '? A company that types it will be told it was withdrawn. Your PDF itself does not change.', {title: 'Withdraw resume code', ok: 'Withdraw', danger: true})) return;
+      try { await window.ICStudentApi.withdrawResumeCode(code); toast('Code withdrawn.', 'info'); renderCodes(); }
+      catch(error){ toast(error.message || 'Could not withdraw the code. Try again.', 'warn'); }
+    });
+    renderCodes();
+    let exporting = false;
+    $r('exportResumePdfBtn')?.addEventListener('click', async () => {
+      if(!datesValid() || exporting) return;
       const data = collect(), f = data.fields;
-      const verified = allTaskIds().flatMap(id => taskSubmissions(id).filter(s => s.name === me.name && s.status === 'Verified' && s.bullet).map(s => s.bullet));
+      if(data.custom.some(c => reservedResumeTitle(c.title))) return toast(RESERVED_TITLE_MESSAGE, 'warn');
+      let verified = allTaskIds().flatMap(id => taskSubmissions(id).filter(s => s.name === me.name).flatMap(resumeLines)), stamp = null, approved = 0;
+      if(me.databaseAccount){
+        // The verified lines on the PDF are the ones the server stores under this code, so a check shows the same lines.
+        exporting = true;
+        try { const made = await window.ICStudentApi.makeResumeCode(); verified = made.lines; approved = made.approved || 0; stamp = {code: made.code, issuedOn: made.issuedOn}; }
+        catch(error){ return toast(error.message || 'Could not make a resume code. Check your connection and try again.', 'warn'); }
+        finally { exporting = false; }
+        renderCodes();
+      }
       exportStudentResumePdf('Resume_' + fileSlug(me.name || 'Student') + '.pdf', f['ed-name'] || me.name || 'Resume', [f['ed-email'], f['ed-phone']].filter(Boolean).join(' | '), [
         ['Summary', f['ed-objective']], ['Work or Related Experience', workEditor?workEditor.text(datedEntry):datedEntry(f['ed-workexp'],f,'work')],
         ['Projects', data.thesisOn ? datedEntry([f['ed-thesisTitle'], f['ed-thesisRole']].filter(Boolean).join(' - '),f,'project') : ''],
@@ -323,11 +362,12 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
         ['Certifications', data.certsOn ? data.certs.map(c => c.filter(Boolean).join(' - ')).join('\n') : ''],
         ['Volunteer Work', f['ed-volunteer']], ['Education', educationText(f)], ['Honors and Awards', f['ed-awards']],
         ...data.custom.map(c => [c.title || 'Additional Section', c.text]),
-        ['Verified Internship Experience', verified.join('\n')]
+        // When the intern hid some lines (16H) the PDF says so, as the company's copy of an application does.
+        ['Verified Internship Experience', verified.concat(approved > verified.length ? ['(' + verified.length + ' of ' + approved + ' coordinator-approved lines shown)'] : []).join('\n')]
       ], data.photoOn ? session()?.avatar : '', toast, data.workExperiences || [], {
-        program:f['ed-educationProgram'],school:f['ed-educationSchool'],
+        program:f['ed-educationProgram'],school:f['ed-educationSchool'],courses:courseList(f['ed-coursework']),
         start:f['ed-educationStart'],end:f['ed-educationEnd']
-      });
+      }, stamp);
     });
     renderResumePreview();
   }

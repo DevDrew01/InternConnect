@@ -25,12 +25,10 @@ const PLACEMENT_SEED = {
 };
 const SAMPLE_STUDENT_NO = {'Aiyu T.': '2023-0141', 'Kaye P.': '2023-0056', 'Leo A.': '2023-0088', 'Jomari D.': '2023-0172'};
 const getPlacementStore = () => getJSON(PLACEMENT_KEY, {});
-let databasePlacementRecords=[];
-function cacheDatabasePlacements(records){ databasePlacementRecords=records; }
-function databasePlacementProgress(record){
-    const hours=databaseAttendanceRecords.filter(row=>row.email===record.email).reduce((total,row)=>total+Number(row.hours || 0),0);
-    return {...record,databaseRecord:true,hours,status:hours>=REQUIRED_HOURS?'Hours complete':'Deployed'};
-}
+let databasePlacementRecords=[], databasePipeline=[];
+function cacheDatabasePlacements(records,pipeline){ databasePlacementRecords=records; databasePipeline=pipeline || []; }
+// The server works out status and credited hours from the signed documents and attendance on record.
+function databasePlacementProgress(record){ return {...record,databaseRecord:true}; }
 function savePlacement(name, patch){
     const all = getPlacementStore();
     all[name] = Object.assign({}, PLACEMENT_SEED[name] || {}, all[name] || {}, patch);
@@ -65,9 +63,10 @@ function placementList(code){
             const official=databasePlacementRecords.find(p=>p.email.toLowerCase()===user.email.toLowerCase());
             if(official) return databasePlacementProgress(official);
             const application=(apps[user.email.toLowerCase()] || []).slice().reverse().find(a=>a.databaseApplication && a.internship && ['Pending','Accepted'].includes(a.status));
+            const stage=databasePipeline.find(item=>item.email.toLowerCase()===user.email.toLowerCase());
             return {name:user.name,email:user.email,studentNo:user.studentNumber,classCode:code,real:true,databaseRecord:true,hours:0,
-                status:application ? application.status==='Accepted'?'Accepted':'Applied' : 'Not placed',
-                company:application?.company || '',position:application?.title || '',applicationId:application?.id,source:application?'student':'',history:[]};
+                status:stage?.status || (application ? 'Applied' : 'Not placed'),missing:stage?.missing || [],documents:stage?.documents || [],managed:!!stage?.managed,partnerAccepted:!!stage?.partnerAccepted,
+                company:stage?.company || application?.company || '',position:application?.title || '',applicationId:stage?.applicationId || application?.id,source:application?'student':'',history:[]};
         });
     }
     const store = getPlacementStore();

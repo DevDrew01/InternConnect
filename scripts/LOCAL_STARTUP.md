@@ -33,3 +33,25 @@ tables; runtime accounts can use narrower permissions.
 
 This does not configure automatic startup after Windows sign-in or production
 hosting. It replaces the separate manual development commands with one launcher.
+
+## Page styling
+
+The pages load a prebuilt stylesheet, `assets/css/tailwind.css`, instead of
+compiling Tailwind in the browser. It keeps only the class names Tailwind finds
+in `pages/` and `assets/js/`. After adding a class name that the pages did not
+use before, rebuild it once (Node.js needed):
+
+```powershell
+npm install
+npm run build:css
+```
+
+Then change the `?v=` tag on the `tailwind.css` link in the pages. Write class
+names out in full in the code (for example `bg-emerald-50`), never pieced
+together, or the build will miss them.
+
+Every page also carries the same Content-Security-Policy (a meta tag after the
+viewport tag). It allows scripts only from this site and the pinned jsPDF files,
+so inline `<script>` blocks and `onclick="..."` attributes do not run. When a
+page needs a new CDN file, add it with an `integrity` hash and add its exact URL
+to the policy in every page; `tests/js/pages.test.js` checks both.

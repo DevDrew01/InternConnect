@@ -48,7 +48,7 @@
     try{items=(await root.ICNotificationApi.list(role)).notifications;unavailable=false;}
     catch(error){items=[];unavailable=true;render();return;}
     const file=location.pathname.split('/').pop();
-    const section={'classwork.html':'classwork','requests.html':'requests','placements.html':'placements','attendance.html':'attendance','day-log.html':'attendance','job-matching.html':'jobs','postings.html':'postings'}[file];
+    const section={'classwork.html':'classwork','requests.html':'requests','placements.html':'placements','attendance.html':'attendance','day-log.html':'attendance','job-matching.html':'jobs','postings.html':'postings','directory.html':'partners','vault.html':'vault'}[file];
     const task=new URLSearchParams(location.search).get('task');
     const visible=items.filter(item=>item.unread && (role!=='coordinator' || !item.classCode || item.classCode===activeClassCode()) && (section?item.section===section:file==='task-detail.html' && task && new URL(item.href,location.href).searchParams.get('task')===task));
     if(visible.length) await mark(visible.map(item=>item.id));

@@ -48,6 +48,11 @@ function createStudentProfileHelpers({getJSON, session, currentPage, currentUser
 
     const jobsLabel = document.getElementById('jobsNavLabel');
     if(jobsLabel) jobsLabel.textContent = alumni ? 'Job Matching' : 'Internship Matching';
+    const jobsTitle = document.getElementById('jobsTitle');   // the page heading and tab title follow the menu (PLAN.md Phase 7)
+    if(jobsTitle){
+      jobsTitle.textContent = alumni ? 'Job Matching' : 'Internship Matching';
+      document.title = jobsTitle.textContent + ' — InternConnect';
+    }
 
     const state = document.getElementById('stateLabel');
     if(state) state.textContent = alumni ? 'Alumni' : (isPending(user) ? 'Student · Alumni Request Pending' : 'Active Student');

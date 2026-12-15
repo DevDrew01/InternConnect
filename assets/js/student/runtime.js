@@ -1,7 +1,6 @@
 (function(){
   'use strict';
 
-  const REQUIRED_OJT_HOURS = 486; // eligibility check only; no coordinator hour-setting UI is added here.
   const studentPageMap = {
     overview: '../student/overview.html',
     attendance: '../student/attendance.html',
@@ -43,7 +42,7 @@
     const placement = placementList(user.classCode || SEED_CODE).find(p =>
       (user.email && p.email === user.email) || p.name === user.name);
     return !!placement && ['Hours complete', 'Completed'].includes(placement.status)
-      && placement.hours >= REQUIRED_OJT_HOURS;
+      && placement.hours >= (placement.requiredHours || REQUIRED_HOURS);   // the program's hours (PLAN.md Phase 11)
   }
 
   let profileHelpers = null;
