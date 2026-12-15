@@ -127,6 +127,7 @@
         try{ result = await window.ICCoordinatorApi.resumeBullets(taskId); }
         catch(error){ if(shown === key) retry(error.message || 'Could not load the resume bullets.'); return; }
         if(shown !== key) return;
+        if((result.writing || []).includes(sub.email)) return retry('The bullets are still being written on the server. Try again in a minute.');
         if(!result.drafted.includes(sub.email)) return retry('The AI service is not available, so bullets are not drafted yet.');
         const bullets = result.bullets.filter(b => b.email === sub.email);
         const leftOut = (result.skipped || []).filter(s => s.email === sub.email);

@@ -71,12 +71,21 @@ const JM_DEFAULT_SKILLS = ['Communication', 'Python', 'SQL', 'Canva'];
 const jmKey = (me) => ((me || {}).email || (me || {}).name || '').toLowerCase();
 const isInternshipJob = (job) => /^Internship/.test(job.type);
 const JOB_OPEN = ['Pending', 'Applied', 'Endorsed', 'Accepted'];
+// "Relevant coursework" from the resume: one course per line, or separated by commas or semicolons.
+function courseList(text){
+    const seen = new Set();
+    return String(text || '').split(/[\n,;]+/).map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x && x.length <= 100 && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).slice(0, 30);
+}
+window.courseList = courseList;
+// What matching compares with a posting: self-declared skills and coursework (Stage 1), plus at Stage 2 the skills
+// named in the approved OJT lines the application carries.
 function jmSkills(me){
     const r = me.applicationResume || getJSON('ic_resume', {})[jmKey(me)];
     const registered = getUsers().some(u => u.role === 'student' && u.email?.toLowerCase() === jmKey(me));
     // A job application (Stage 2) also carries the skills of the approved OJT lines it was sent with.
     const verified = me.applicationResume && Array.isArray(me.applicationResume.verifiedSkills) ? me.applicationResume.verifiedSkills : [];
-    return [...new Set((r?.savedAt ? (r.soft || []).concat(r.hard || []) : registered ? [] : JM_DEFAULT_SKILLS).concat(verified).map(x => String(x).toLowerCase()))];
+    const courses = r?.savedAt ? courseList(r.fields && r.fields['ed-coursework']) : [];
+    return [...new Set((r?.savedAt ? (r.soft || []).concat(r.hard || []) : registered ? [] : JM_DEFAULT_SKILLS).concat(courses, verified).map(x => String(x).toLowerCase()))];
 }
 // 40% course fit + 60% share of the job's skills found in the student's resume
 function jobMatch(job, me){

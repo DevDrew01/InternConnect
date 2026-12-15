@@ -29,6 +29,8 @@ def resource_label(resource_id):
         return 'Holiday '+value[8:]
     if value.startswith('placement-'):
         return 'Placement '+value[10:]
+    if value.startswith('account-'):
+        return 'Account '+value[8:]
     if value.startswith('alumni-'):
         return 'Alumni '+value[7:]
     if value.startswith('coordinator-'):

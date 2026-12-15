@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../../assets/css/styles.css?v=20261126-profile">
-    <link rel="stylesheet" href="../../assets/css/tailwind.css?v=20261205-school">
+    <link rel="stylesheet" href="../../assets/css/tailwind.css?v=20261215-privacy">
 </head>
 
 <body data-role="student" class="bg-slate-100 text-slate-800">
@@ -81,6 +81,18 @@
                     <div data-alumni-only class="hidden">
                         <label class="flex items-start gap-2 text-[11.5px] text-slate-600"><input id="regConsent" type="checkbox" class="mt-0.5">I agree that my school may use the details I give here to check that I graduated and to show me job openings, under the Data Privacy Act (RA 10173).</label>
                     </div>
+                    <section aria-labelledby="privacyTitle" class="space-y-1.5">
+                        <p id="privacyTitle" class="text-[11.5px] font-semibold text-slate-700">Privacy notice (Data Privacy Act, RA 10173)</p>
+                        <div tabindex="0" class="h-28 overflow-y-auto border border-slate-200 rounded-md p-2.5 text-[11.5px] leading-relaxed text-slate-600 space-y-1.5">
+                            <p><strong>What is kept:</strong> your name, email addresses, student number, photo if you add one, resume, reports, documents and job applications.</p>
+                            <p><strong>During OJT:</strong> your attendance times, your location when you time in and time out (not at other times), and a camera photo at time-in.</p>
+                            <p><strong>Who sees it:</strong> your OJT coordinator. A company sees your applications and resume and, if you are placed there, your attendance hours and the documents shared with it, not your attendance photos or location.</p>
+                            <p><strong>How long:</strong> OJT records are kept for 5 years after graduation, then your personal details are removed.</p>
+                            <p>Matching and resume drafting run on this system's own server. Your details are not sent to an outside AI service.</p>
+                            <p>You may ask to see or correct your data, or ask about deleting it, through your OJT coordinator or the school's data protection officer.</p>
+                        </div>
+                        <label class="flex items-start gap-2 text-[11.5px] text-slate-600"><input id="regPrivacy" type="checkbox" class="mt-0.5">I have read the privacy notice and agree to my data being used as it describes.</label>
+                    </section>
                     <p id="regStepError" class="hidden text-[11.5px] text-red-600" role="alert"></p>
                     <div class="space-y-1 pt-1">
                         <button id="sendCodeBtn" type="button" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-[13.5px] font-semibold py-2.5 rounded-md transition">Send Code</button>
@@ -116,6 +128,6 @@
 <script src="../../assets/js/auth/signup-progress.js?v=20261128-back"></script>
 <script src="../../assets/js/core/postings-api.js?v=20261210-deletion"></script>
 <script src="../../assets/js/auth/password-ui.js?v=20261126-signup2"></script>
-<script src="../../assets/js/auth/registration-account.js?v=20261210-deploy"></script>
+<script src="../../assets/js/auth/registration-account.js?v=20261215-privacy"></script>
 </body>
 </html>

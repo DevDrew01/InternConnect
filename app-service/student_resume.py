@@ -10,7 +10,7 @@ from student_auth import student
 
 router = APIRouter(prefix='/api/student')
 FIELDS = {'ed-name', 'ed-phone', 'ed-email', 'ed-objective', 'ed-workexp',
-          'ed-education', 'ed-educationProgram', 'ed-educationSchool',
+          'ed-education', 'ed-educationProgram', 'ed-educationSchool', 'ed-coursework',
           'ed-thesisTitle', 'ed-thesisRole', 'ed-volunteer', 'ed-awards'}
 FIELDS.update('ed-'+prefix+kind for prefix in ('work','education','project') for kind in ('Start','End'))
 

@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js https://cdn.jsdelivr.net/npm/jspdf-autotable@3.5.31/dist/jspdf.plugin.autotable.min.js https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/ https://fonts.googleapis.com; font-src 'self' https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/ https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; frame-src blob:; connect-src 'self' http://127.0.0.1:8000 http://localhost:8000 http://127.0.0.1:8001 http://localhost:8001; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <link rel="stylesheet" href="../../assets/css/styles.css?v=20261126-profile">
+    <link rel="stylesheet" href="../../assets/css/styles.css?v=20261213-courses">
     <script src="../../assets/js/theme.js?v=20261030-partner-theme"></script>
     <title>Resume Builder — InternConnect</title>
     <link rel="icon" type="image/svg+xml" href="../../assets/img/favicon.svg">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-      <link rel="stylesheet" href="../../assets/css/tailwind.css?v=20261205-school">
+      <link rel="stylesheet" href="../../assets/css/tailwind.css?v=20261215-privacy">
 </head>
   <body class="bg-slate-100 text-slate-800" data-role="student" data-page="resume">
     <div class="flex min-h-screen">
@@ -266,6 +266,9 @@
                     </div>
                   </div>
                   <input class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400 mt-2" id="ed-educationSchool" type="text" placeholder="School" aria-label="Education school" value=""/>
+                  <label for="ed-coursework" class="text-[12px] font-semibold text-slate-600 block mt-3 mb-1">Relevant coursework</label>
+                  <textarea class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400" id="ed-coursework" rows="2" maxlength="2000" placeholder="e.g., Data Structures, Database Systems, Web Development"></textarea>
+                  <p class="text-[11px] text-slate-400 mt-1">One per line or separated by commas. Job Matching uses these with your skills.</p>
                   <input id="ed-education" type="hidden" value=""/>
                 </div>
                 <div>
@@ -398,7 +401,7 @@
 <script src="../../assets/js/core/calendar.js?v=20261030-fast-picker"></script>
 <script src="../../assets/js/core/shell.js?v=20261126-profile"></script>
 <script src="../../assets/js/script.js"></script><script src="../../assets/js/core/date.js"></script>
-<script src="../../assets/js/core/jobs.js?v=20261209-stage2"></script>
+<script src="../../assets/js/core/jobs.js?v=20261213-courses"></script>
 <script src="../../assets/js/core/school.js?v=20261205-school"></script>
     <script src="../../assets/js/export-logo-transparent.js"></script><script src="../../assets/js/export-logo-layout.js"></script><script src="../../assets/js/core/export-layout.js"></script>
 <script src="../../assets/js/student/runtime.js?v=20261205-school"></script>
@@ -406,7 +409,7 @@
 <script src="../../assets/js/student/task-records.js?v=20261205-choose"></script>
 <script src="../../assets/js/student/resume-display.js?v=20261205-choose"></script>
 <script src="../../assets/js/student/document-viewer.js?v=20261030"></script>
-<script src="../../assets/js/student/internship-overview.js?v=20261210-deletion"></script>
+<script src="../../assets/js/student/internship-overview.js?v=20261215-topmatch"></script>
 <script src="../../assets/js/student/day-log.js?v=20261126-profile"></script>
 <script src="../../assets/js/student/notifications.js?v=20261130-bullets"></script>
 <script src="../../assets/js/student/account.js?v=20261210-alumni"></script>
@@ -417,9 +420,9 @@
 <script src="../../assets/js/student/session.js"></script>
 <script src="../../assets/js/student/ui.js"></script>
 <script src="../../assets/js/student/profile.js?v=20261210-alumni2"></script>
-<script src="../../assets/js/student/export.js?v=20261203-codes"></script>
+<script src="../../assets/js/student/export.js?v=20261213-courses"></script>
 <script src="../../assets/js/student/resume-work.js?v=20261030-aligned-skills"></script>
 <script src="../../assets/js/core/resume-codes.js?v=20261203-codes"></script>
-<script src="../../assets/js/student/resume.js?v=20261205-choose"></script>
+<script src="../../assets/js/student/resume.js?v=20261213-courses"></script>
   </body>
 </html>

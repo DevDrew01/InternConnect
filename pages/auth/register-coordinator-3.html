@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../../assets/css/styles.css?v=20261126-profile">
-    <link rel="stylesheet" href="../../assets/css/tailwind.css?v=20261205-school">
+    <link rel="stylesheet" href="../../assets/css/tailwind.css?v=20261215-privacy">
 </head>
 
 <body data-role="coordinator" class="bg-slate-100 text-slate-800">
@@ -78,6 +78,17 @@
                     </div>
                     <p id="codeError" class="hidden text-[11.5px] text-red-600"><i class="fa-solid fa-circle-exclamation mr-1"></i>Enter the 6-digit code sent to your email.</p>
                     <button id="resendCodeLink" type="button" class="hidden inline-block text-[10.5px] font-semibold uppercase text-sky-600 cursor-pointer hover:underline">Resend code</button>
+                    <section aria-labelledby="privacyTitle" class="space-y-1.5">
+                        <p id="privacyTitle" class="text-[11.5px] font-semibold text-slate-700">Privacy notice (Data Privacy Act, RA 10173)</p>
+                        <div tabindex="0" class="h-28 overflow-y-auto border border-slate-200 rounded-md p-2.5 text-[11.5px] leading-relaxed text-slate-600 space-y-1.5">
+                            <p><strong>What is kept:</strong> your name, email addresses, school, program and the actions you take, recorded in the audit trail.</p>
+                            <p><strong>Who sees it:</strong> students and companies of your classes see your name where they deal with you.</p>
+                            <p><strong>What you will see:</strong> interns' personal data, including attendance photos and locations. Use it only to run the OJT program, and keep it confidential.</p>
+                            <p>Matching and resume drafting run on this system's own server. Your details are not sent to an outside AI service.</p>
+                            <p>You may ask to see or correct your data, or ask about deleting it, through your OJT coordinator or the school's data protection officer.</p>
+                        </div>
+                        <label class="flex items-start gap-2 text-[11.5px] text-slate-600"><input id="regPrivacy" type="checkbox" class="mt-0.5">I have read the privacy notice and agree to my data being used as it describes.</label>
+                    </section>
                     <p id="regStepError" class="hidden text-[11.5px] text-red-600" role="alert"></p>
                     <div class="space-y-1 pt-1">
                         <button id="sendCodeBtn" type="button" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-[13.5px] font-semibold py-2.5 rounded-md transition">Send Code</button>
@@ -113,6 +124,6 @@
 <script src="../../assets/js/auth/signup-progress.js?v=20261128-back"></script>
 <script src="../../assets/js/core/postings-api.js?v=20261210-deletion"></script>
 <script src="../../assets/js/auth/password-ui.js?v=20261126-signup2"></script>
-<script src="../../assets/js/auth/registration-account.js?v=20261210-deploy"></script>
+<script src="../../assets/js/auth/registration-account.js?v=20261215-privacy"></script>
 </body>
 </html>

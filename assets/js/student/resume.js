@@ -46,6 +46,8 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
     const educationDates=document.createElement('span');educationDates.className='resume-work-dates';educationDates.textContent=educationRange(educationFields);
     educationHeading.append(program,educationDates);education.appendChild(educationHeading);
     const school=document.createElement('div');school.className='resume-education-school';school.textContent=educationFields['ed-educationSchool'];education.appendChild(school);
+    const courses=courseList(get('ed-coursework')?.value);
+    if(courses.length){ const list=document.createElement('div');list.className='resume-education-courses';list.textContent='Relevant coursework: '+courses.join(', ');education.appendChild(list); }
     ['pv-objective','pv-education'].forEach(id=>{
       const content=get(id);
       content.parentElement.style.display=content.textContent.trim()?'':'none';
@@ -184,7 +186,7 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
     // Self-declared profile is saved per student (ic_resume); Job Matching reads the skills from here
     const me = getJSON('ic_session', {}), key = (me.email || me.name || '').toLowerCase(), $r = id => document.getElementById(id);
     const escR = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const FIELDS = ['ed-name', 'ed-phone', 'ed-email', 'ed-objective', 'ed-workexp', 'ed-education', 'ed-educationProgram', 'ed-educationSchool', 'ed-thesisTitle', 'ed-thesisRole', 'ed-volunteer', 'ed-awards', ...['work','education','project'].flatMap(prefix=>['ed-'+prefix+'Start','ed-'+prefix+'End'])];
+    const FIELDS = ['ed-name', 'ed-phone', 'ed-email', 'ed-objective', 'ed-workexp', 'ed-education', 'ed-educationProgram', 'ed-educationSchool', 'ed-coursework', 'ed-thesisTitle', 'ed-thesisRole', 'ed-volunteer', 'ed-awards', ...['work','education','project'].flatMap(prefix=>['ed-'+prefix+'Start','ed-'+prefix+'End'])];
     const chipsOf = box => [...document.querySelectorAll('#' + box + ' .tag-chip')].map(c => (c.childNodes[0]?.textContent || '').trim()).filter(Boolean);
     const langs = () => [...document.querySelectorAll('#resume-edit .gap-x-5 input')];
     let saveQueue = Promise.resolve();
@@ -363,7 +365,7 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
         // When the intern hid some lines (16H) the PDF says so, as the company's copy of an application does.
         ['Verified Internship Experience', verified.concat(approved > verified.length ? ['(' + verified.length + ' of ' + approved + ' coordinator-approved lines shown)'] : []).join('\n')]
       ], data.photoOn ? session()?.avatar : '', toast, data.workExperiences || [], {
-        program:f['ed-educationProgram'],school:f['ed-educationSchool'],
+        program:f['ed-educationProgram'],school:f['ed-educationSchool'],courses:courseList(f['ed-coursework']),
         start:f['ed-educationStart'],end:f['ed-educationEnd']
       }, stamp);
     });

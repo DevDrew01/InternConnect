@@ -157,6 +157,17 @@ def public_student(account):
     return result
 
 
+# The wording is on the last sign-up page (pages/auth/register-*-3.html). Change the version when the wording changes.
+PRIVACY_NOTICE_VERSION = '2026-12-15'
+
+
+def record_consent(cursor, class_code, role, account_id):
+    """Keep proof that the new account accepted the privacy notice, in the same transaction as the account."""
+    from audit import record   # audit imports the sign-up modules
+    record(cursor, class_code, role, account_id, account_id if role == 'student' else 0, f'account-{account_id}',
+           f'Accepted the privacy notice of {PRIVACY_NOTICE_VERSION}')
+
+
 class RegistrationProfile(BaseModel):
     email: str = Field(max_length=254)
     password: str = Field(min_length=8, max_length=1024)
@@ -169,6 +180,14 @@ class RegistrationProfile(BaseModel):
     avatar: str = Field(default='', max_length=100000)
     # One-time token from /api/auth/email-code/verify (email_codes.py); ignored when IC_EMAIL_MODE is off.
     emailToken: str = Field(default='', max_length=200)
+    consent: bool = Field(default=False, validate_default=True)
+
+    @field_validator('consent')
+    @classmethod
+    def agreed(cls, value):
+        if not value:
+            raise ValueError('Agree to the data privacy notice to continue.')
+        return value
 
     @field_validator('email', 'schoolEmail', 'personalEmail')
     @classmethod
@@ -232,6 +251,7 @@ def register(body: StudentRegistration):
             email_codes.consume(cursor, body.email, body.emailToken)   # the owner proved they read this email (D12)
             cursor.execute('INSERT INTO student_accounts (email,password_hash,name,student_number,class_code,school_email,personal_email,avatar,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP())',
                            (body.email, encoded, body.name, body.studentNumber, body.classCode, body.schoolEmail, body.personalEmail, body.avatar))
+            record_consent(cursor, body.classCode, 'student', cursor.lastrowid)
     except mysql.connector.IntegrityError as error:
         if error.errno == 1062:
             raise HTTPException(409, 'This student email is already registered. Sign in instead.') from None

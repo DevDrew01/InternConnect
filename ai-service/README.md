@@ -106,3 +106,11 @@ Tests: `.venv\Scripts\python.exe -B -m unittest discover -s tests -p "test_resum
 - The O*NET skill lookup used to normalize skill names is built once for the service's catalog (`onet_skills.py`). Building it on each call cost about 0.5 s per match request.
 - The O*NET career index is built in a background thread when the service starts (`IC_WARM_UP=0` turns it off), so the first student who opens the fallback does not wait about 26 s. A request that arrives during the build waits for it. A failure (missing model or O*NET files) is only logged; the first request then reports it as before.
 
+## Resume-line model (optional, off by default)
+
+Resume bullets are drafted by rules (`resume_drafting.py`). With `IC_RESUME_MODEL=1` set for **both** services, a local instruction-tuned model (`resume_model.py`, Qwen2.5-1.5B-Instruct) then suggests a grammar fix for each line after a report is approved. The app service uses a suggestion only if it keeps the same words and numbers in the same order; only articles, I/my/our, "also"/"then", word endings and punctuation may differ. Otherwise the rule-drafted line stays. A coordinator still approves every bullet.
+
+1. `python download_model.py --resume-model` (about 3.1 GB, once).
+2. PowerShell: `$env:IC_RESUME_MODEL = '1'`, then start the servers from that window.
+
+Measured on the development PC (12 threads, no graphics card used), made-up sentences only: about 7 to 10 seconds a line and 6.7 GB of memory. It runs in the background, one line at a time. Without the strict check the model changed the meaning of some sentences (it added "Assisted", dropped it, added "patient" and lost a task), so the check must not be loosened without new testing. `resume_rating.py` exports rule-drafted reports only, so reports drafted with the model on are not rated; keep it off while collecting ratings for the rules.

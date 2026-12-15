@@ -124,12 +124,18 @@ on('sendCodeBtn', 'click', () => {
     else sendRegistrationCode();
 });
 
+// Everyone accepts the privacy notice; a graduate also agrees to the school records check.
+function agreedToPrivacy(draft){
+    const ticked = id => !!document.getElementById(id)?.checked;
+    return ticked('regPrivacy') && (!draft.Alumni || ticked('regConsent'));
+}
+
 function accountPayload(draft, email, password){
     const role = currentRole();
-    const base = {email: email.Email, password, name: draft.FirstName + ' ' + draft.LastName,
+    const base = {email: email.Email, password, name: draft.FirstName + ' ' + draft.LastName, consent: agreedToPrivacy(draft),
         schoolEmail: email.SchoolEmail || '', personalEmail: email.PersonalEmail || ''};
     if(role === 'student' && draft.Alumni) return {...base, studentNumber: draft.StudentNumber, program: draft.Program,
-        graduationYear: Number(draft.GraduationYear), consent: !!document.getElementById('regConsent')?.checked};
+        graduationYear: Number(draft.GraduationYear)};
     if(role === 'student') return {...base, studentNumber: draft.StudentNumber, classCode: draft.BatchCode};
     if(role === 'partnercompany') return {...base, classCode: draft.BatchCode, company: draft.CompanyName, category: draft.Industry};
     return {...base, classCode: draft.ClassCode, program: draft.Program, school: draft.SchoolName, theme: draft.theme || 'sky',
@@ -166,7 +172,7 @@ async function createAccount(){
         return showStep3Error('Password must be at least 8 characters and include an uppercase letter, lowercase letter, number, and special character.');
     showStep3Error('');
     if(mismatch || !codeValid) return;
-    if(draft.Alumni && !document.getElementById('regConsent')?.checked) return showStep3Error('Agree to the data privacy notice to continue.');
+    if(!agreedToPrivacy(draft)) return showStep3Error('Agree to the data privacy notice to continue.');
     if(role === 'coordinator' && EMAIL_SETTINGS.coordinatorKey && !document.getElementById('regSignupKey')?.value.trim())
         return showStep3Error('Enter the coordinator sign-up key.');
 

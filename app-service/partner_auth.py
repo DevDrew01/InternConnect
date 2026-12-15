@@ -5,7 +5,7 @@ from pydantic import Field, field_validator
 import mysql.connector
 from db import database
 from security import hash_password, token_hash
-from student_auth import RegistrationProfile, open_batch, CLOSED_CODE, plain_text, signup_rate
+from student_auth import RegistrationProfile, open_batch, CLOSED_CODE, plain_text, signup_rate, record_consent
 from localtime import local_date
 from coordinator_auth import coordinator, owned_batch, Decision
 from student_resume import Photo
@@ -71,7 +71,9 @@ def register(body: PartnerRegistration):
             cursor.execute('INSERT INTO companies (name,class_code) VALUES (%s,%s) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)', (body.company, body.classCode))
             company_id = cursor.lastrowid
             cursor.execute('INSERT INTO partner_accounts (email,name,password_hash,company_id) VALUES (%s,%s,%s,%s)', (body.email, body.name, encoded, company_id))
-            cursor.execute('INSERT INTO partner_profiles (account_id,category,avatar,status,created_at) VALUES (%s,%s,%s,\'pending\',UTC_TIMESTAMP())', (cursor.lastrowid, body.category, body.avatar))
+            account_id = cursor.lastrowid
+            cursor.execute('INSERT INTO partner_profiles (account_id,category,avatar,status,created_at) VALUES (%s,%s,%s,\'pending\',UTC_TIMESTAMP())', (account_id, body.category, body.avatar))
+            record_consent(cursor, body.classCode, 'partner', account_id)
     except mysql.connector.IntegrityError as error:
         if error.errno == 1062:
             raise HTTPException(409, 'This company email is already registered. Sign in instead.') from None
