@@ -52,7 +52,7 @@ const ATT_REVIEW_KEY = 'ic_attendance_review';
 // The intern's own explanation of a flagged, late or absent day, shown to the coordinator before reviewing it
 const ATT_NOTES_KEY = 'ic_att_notes';
 const ATT_REASONS = ['Field work / off-site task', 'Sick', 'Emergency', 'Company-approved absence', 'GPS or phone issue', 'Other'];
-const GEOFENCE_M = 150;
+let GEOFENCE_M = 150;   // fallback only: assets/school.json sets the school's default distance (PLAN.md Phase 11)
 const WORK_MODE = {'Aiyu T.': 'Hybrid', 'Leo A.': 'On-site', 'Jomari D.': 'Remote', 'Kaye P.': 'On-site'};
 const COMPANY_SITES = {
     'Brightpath Software': {lat: 14.32940, lng: 120.93670, place: 'Brightpath Software, Dasmariñas'},
@@ -63,7 +63,7 @@ const COMPANY_SITES = {
 // Office location and geofence radius are set by the coordinator per company (ic_sites); an intern's branch can override it
 const SITES_KEY = 'ic_sites';
 function companySite(company){
-    return Object.assign({lat: 14.33, lng: 120.94, place: company, radius: 150}, COMPANY_SITES[company] || {}, getJSON(SITES_KEY, {})[company] || {});
+    return Object.assign({lat: 14.33, lng: 120.94, place: company, radius: GEOFENCE_M}, COMPANY_SITES[company] || {}, getJSON(SITES_KEY, {})[company] || {});
 }
 function siteFor(p){
     const own = (p.schedule || {}).site;

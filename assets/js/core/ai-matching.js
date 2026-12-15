@@ -16,7 +16,10 @@
   ]);
 
   function apiBase() {
-    return String(root.IC_AI_API_BASE || 'http://127.0.0.1:8000').replace(/\/$/, '');
+    // Same rule as postings-api.js: on an HTTPS server the AI service sits behind the same address at /ai-api.
+    const place = typeof location !== 'undefined' ? location : null;
+    const fallback = place && place.protocol === 'https:' ? '/ai-api' : 'http://' + ((place && place.hostname) || '127.0.0.1') + ':8000';
+    return String(root.IC_AI_API_BASE || fallback).replace(/\/$/, '');
   }
 
   async function rankJobs(studentSkills, postings) {
@@ -119,10 +122,27 @@
     return !(ids || []).some(id => meetsThreshold(scores && scores.get(id), threshold));
   }
 
+  // The person's own name, email addresses and student number, removed from text before it is sent for embedding
+  // (thesis Chapter 3, Privacy; PLAN.md D15). The AI service also removes emails, web addresses and long numbers.
+  const NAME_PARTICLES = ['dela', 'del', 'los', 'las', 'san', 'the'];
+  function withoutOwnDetails(text, me) {
+    const person = me || {};
+    const name = String(person.name || '').trim();
+    const parts = name ? [name].concat(name.split(/[\s,.]+/).filter(word => word.length >= 3 && !NAME_PARTICLES.includes(word.toLowerCase()))) : [];
+    const details = [person.email, person.schoolEmail, person.personalEmail, person.studentNumber, person.studentNo]
+      .map(value => String(value || '').trim()).filter(value => value.length >= 3);
+    let value = String(text || '');
+    [...new Set(details.concat(parts))].sort((a, b) => b.length - a.length).forEach(item => {
+      const escaped = item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      value = value.replace(new RegExp('(^|[^\\p{L}\\p{N}])' + escaped + '(?=$|[^\\p{L}\\p{N}])', 'giu'), '$1 ');
+    });
+    return value.replace(/\s+/g, ' ').trim();
+  }
+
   root.ICCore = root.ICCore || {};
   const api = Object.freeze({
     rankJobs, buildPostings, scoreOne, percentText, sortValue, badgeText,
-    meetsThreshold, rankCompare, withinRadius, fallbackNeeded, fetchCareers,
+    meetsThreshold, rankCompare, withinRadius, fallbackNeeded, fetchCareers, withoutOwnDetails,
     UNAVAILABLE_LABEL, SCORE_NOTE, DEFAULT_THRESHOLD, EXTERNAL_PLATFORMS
   });
   root.ICCore.aiMatching = api;

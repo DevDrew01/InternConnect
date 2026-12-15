@@ -118,6 +118,7 @@ body[data-page="jobs"] #sidebar .nav-link[data-tab="jobs"] i{color:var(--b400);}
 .resume-document #pv-customsections:empty{display:none;}
 .resume-document #pv-education{white-space:normal;}
 .resume-document .resume-education-school{font-size:10pt;font-style:italic;line-height:1.4;margin-top:2px;overflow-wrap:anywhere;}
+.resume-document .resume-education-courses{font-size:10pt;line-height:1.4;margin-top:2px;overflow-wrap:anywhere;}
 .resume-work-action{font:500 12px Inter,system-ui,sans-serif;color:#525252;background:#fff;border:1px solid #d4d4d4;border-radius:6px;padding:6px 10px;cursor:pointer;}
 .resume-work-action:hover{border-color:#737373;}
 .resume-work-edit{border:1px solid #e2e8f0;border-radius:6px;padding:12px;}
@@ -402,3 +403,18 @@ a.student-activity-row:focus-visible { outline:2px solid var(--accent); outline-
 .student-letter-row:hover .student-letter-view { background:#eff6ff; color:#2563eb; border-color:#bfdbfe; }
 .student-letter-row:focus-visible { outline:2px solid #3b82f6; outline-offset:3px; border-radius:6px; }
 .student-files-company { min-width:0; max-width:60%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#94a3b8; font-size:10.5px; }
+
+/* ============ Sign-up progress: one bar per page ============ */
+.signup-progress{display:flex;gap:6px;margin-bottom:20px;}
+.signup-progress span{flex:1;height:4px;border-radius:999px;background:#E2E8F0;}
+.signup-progress span.on{background:var(--b600,#0284C7);}
+.signup-progress span.now{animation:signup-light .5s ease;}
+@keyframes signup-light{from{background:#E2E8F0;}}
+@media (prefers-reduced-motion:reduce){.signup-progress span.now{animation:none;}}
+
+/* Profile photo: the sidebar and header profile blocks are buttons */
+[data-profile-trigger]{cursor:pointer;border-radius:8px;}
+[data-profile-trigger]:hover{opacity:.85;}
+[data-profile-trigger]:focus-visible{outline:2px solid var(--b400,#38BDF8);outline-offset:2px;}
+#profileDialog::backdrop{background:rgba(15,23,42,0.55);}
+#profileDialog{margin:auto;border:0;}

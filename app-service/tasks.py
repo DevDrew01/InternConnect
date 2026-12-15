@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 import mysql.connector
 from db import database
 from coordinator_auth import coordinator, owned_batch
+from audit import record_batch_event
 from student_auth import student
 
 router=APIRouter()
@@ -63,6 +64,7 @@ def create(body:Task,account=Depends(coordinator)):
         if batch['status']!='active':
             raise HTTPException(409,'Reopen this batch before creating tasks.')
         cursor.execute('INSERT INTO classwork_tasks (id,class_code,payload,created_at,updated_at) VALUES (%s,%s,%s,UTC_TIMESTAMP(),UTC_TIMESTAMP())',(key,body.classCode,body.model_dump_json()))
+        record_batch_event(cursor,body.classCode,account['id'],key,f'Created task: {body.title}'[:200])
     return {'id':key}
 
 
@@ -79,6 +81,7 @@ def update(task_id:str,body:Task,account=Depends(coordinator)):
         if highest is not None and body.maxPoints<highest:
             raise HTTPException(409,'Maximum points cannot be lower than an existing grade.')
         cursor.execute('UPDATE classwork_tasks SET payload=%s,updated_at=UTC_TIMESTAMP() WHERE id=%s',(body.model_dump_json(),task_id))
+        record_batch_event(cursor,body.classCode,account['id'],task_id,f'Edited task: {body.title}'[:200])
     return {'ok':True}
 
 
@@ -87,10 +90,14 @@ def delete(task_id:str,account=Depends(coordinator)):
     try:
         with database() as connection:
             cursor=connection.cursor(dictionary=True)
-            cursor.execute('SELECT t.id FROM classwork_tasks t JOIN coordinator_batches o ON o.class_code=t.class_code WHERE t.id=%s AND o.coordinator_id=%s FOR UPDATE',(task_id,account['id']))
-            if not cursor.fetchone():
+            cursor.execute('SELECT t.id,t.class_code,t.payload FROM classwork_tasks t JOIN coordinator_batches o ON o.class_code=t.class_code WHERE t.id=%s AND o.coordinator_id=%s FOR UPDATE',(task_id,account['id']))
+            task=cursor.fetchone()
+            if not task:
                 raise HTTPException(404,'Task not found.')
             cursor.execute('DELETE FROM classwork_tasks WHERE id=%s',(task_id,))
+            payload=task.get('payload')
+            title=(json.loads(payload) if isinstance(payload,(str,bytes,bytearray)) else payload or {}).get('title','')
+            record_batch_event(cursor,task['class_code'],account['id'],task_id,f'Deleted task: {title}'[:200],'Deleted')
     except mysql.connector.IntegrityError as error:
         if error.errno==1451:
             raise HTTPException(409,'This task has submissions. Archive it to preserve them.') from None

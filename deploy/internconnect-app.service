@@ -1,0 +1,21 @@
+# App API (port 8001, localhost only; nginx is the only way in). Copy to /etc/systemd/system/, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now internconnect-app
+[Unit]
+Description=InternConnect app API
+After=network.target mysql.service internconnect-ai.service
+
+[Service]
+User=internconnect
+Group=internconnect
+WorkingDirectory=/opt/internconnect
+EnvironmentFile=/etc/internconnect/app.env
+ExecStart=/opt/internconnect/ai-service/.venv/bin/python -m uvicorn main:app --app-dir app-service --host 127.0.0.1 --port 8001 --workers 2
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

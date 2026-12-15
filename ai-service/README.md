@@ -6,7 +6,7 @@ The student Job Matching page sends the saved resume skills and current posting 
 
 The response also carries the similarity cutoff `threshold` (τ) and a `meets_threshold` flag per match. τ defaults to 0.60, the development baseline in the thesis, and can be set with the `IC_MATCH_THRESHOLD` environment variable (a number from 0 to 1; anything else falls back to 0.60). It is not yet calibrated on human-rated pairs. The Job Matching page shows an automatic fallback (key skills, closest O*NET occupations, links to LinkedIn and JobStreet) when no eligible posting reaches τ. Distance is used only as an optional radius filter and a tie-breaker, never as part of the score.
 
-For local browser development, the API allows requests from `localhost` and `127.0.0.1` origins. Set `IC_AI_API_BASE` in the page before `assets/js/core/ai-matching.js` if the service uses a different URL. To allow a deployed frontend, set `IC_AI_ALLOWED_ORIGINS` on the API server to a comma-separated list of its exact origins.
+For local browser development (`IC_ENV=development`, set by `start-local.cmd`), the API allows requests from `localhost` and `127.0.0.1` origins and serves `/docs`. Set the variable yourself when starting the service by hand. Without it both are off; never set it on a public server. Set `IC_AI_API_BASE` in the page before `assets/js/core/ai-matching.js` if the service uses a different URL. To allow a deployed frontend, set `IC_AI_ALLOWED_ORIGINS` on the API server to a comma-separated list of its exact origins.
 
 Place the full **O*NET 31.0 CSV ZIP** at `ai-service/onet_data/onet_database.zip`, then run this from the repository root:
 
@@ -38,6 +38,12 @@ Rank requests may optionally include `onet_soc_code` on a posting. A valid code 
 Occupation profiles provide context for defining and reviewing requirements. They do not prove a student has those skills or that every employer requires them, so they are not appended automatically to embedding inputs. Current matching still compares the supplied student and posting skill lists. More imported data alone does not establish improved accuracy: local job/student examples and human relevance judgments are still needed to measure ranking accuracy and calibrate thresholds. Displayed percentages are scaled cosine similarities, not probabilities of suitability.
 
 O*NET data source and attribution details are in [ONET_DATA_NOTICE.md](ONET_DATA_NOTICE.md).
+
+## Drafting resume bullets
+
+`POST /api/resume/new-skills` with `{"text": "...", "report": "..."}` returns the O*NET skills an edited bullet names that its report does not say were used.
+
+`POST /api/resume/draft` with `{"report": "..."}` returns up to 8 drafts (`position`, `source` sentence, `bullet`, `skills`). It also returns `skipped` (`source`, `reason`, `skills`): every sentence that was not drafted, and why. `resume_drafting.py` is rule-based (`rules-v2`): it splits the report into sentences, leaves out negated, planned, unfinished and commentary sentences, work by other people, training received and text not fully in English, removes first-person wording and matches O*NET skill names that appear in the sentence. It uses no language model and adds no facts, but its rules are English-only and have not been evaluated on real reports.
 
 ## Evaluating the matching engine
 
@@ -76,3 +82,35 @@ Tests: `.venv\Scripts\python.exe -B -m unittest discover -s tests -p "test_evalu
    Merge refuses to continue if any rating is missing, not a number or outside 1 to 5, if a skills column was edited, or if a pair is missing, duplicated or unknown, and lists the problems. Its output is the CSV that `evaluate_matching.py --input evaluation_data\pairs.csv` reads (`source` is `real`).
 
 Tests: `.venv\Scripts\python.exe -B -m unittest discover -s tests -p "test_benchmark.py"`. They use fake data only and include an export, rate, merge, evaluate round trip.
+
+## Rating the resume drafting rules
+
+`resume_rating.py` measures the drafting rules with human raters (PLAN.md step 16G). Everything it writes goes under `ai-service/evaluation_data/resume_rating/`, which Git ignores.
+
+1. **Export.** Create `consent.txt` (one consenting intern email per line; `#` starts a comment). With `IC_DB_USER`, `IC_DB_PASSWORD` and `IC_DB_NAME` set as for the app API, run:
+
+   ```powershell
+   .venv\Scripts\python.exe resume_rating.py export --consent-list consent.txt
+   ```
+
+   Only listed interns are read, and only their approved (Verified) reports drafted by the current rule version (`rules-v2`). Every sentence the rules handled is exported: drafted lines (shown as drafted, whether the coordinator approved or rejected them) and left-out sentences. Lines the coordinator wrote (from a left-out sentence or a correction) are not drafts and are not rated as drafts. Emails, web addresses, long digit runs and the names the tool knows (the intern, coordinators, the companies of the intern's class) become `[removed]`. Raters never see the decision, the reason a sentence was left out, or who wrote it. The export writes `rating_sheet_R01.csv`, `rating_sheet_R02.csv`, ... (`--raters`, default 2, rows in a different order for each), `rating_guide_DRAFT.md`, `rating_items_master.csv`, `export_summary.json` (with the rule version and a fingerprint of `resume_drafting.py`), and `rating_key_PRIVATE.csv`, which links items to interns and decisions and must stay with the researchers. `--limit` rates a random subset. It will not overwrite existing files unless you pass `--force`.
+2. **Rating.** Two raters who did not approve these lines each fill their own sheet: for a drafted line, `unsupported` (Y/N) and `accuracy`, `clarity`, `professionalism` (1 to 5); for a left-out sentence, `should_be_a_line` (Y/N). A rater writes `skip` in the comment when a row still names someone. The guide is a draft; replace it with the adviser-approved appendix. **Do not change `resume_drafting.py` until the sheets are back.**
+3. **Merge.** `.venv\Scripts\python.exe resume_rating.py merge --sheets evaluation_data\resume_rating` refuses missing or out-of-range answers, answers in the wrong columns for the row's kind, edited sentences, and missing, repeated or unknown items, and writes `ratings_merged.csv`.
+4. **Report.** `.venv\Scripts\python.exe resume_rating.py report --ratings evaluation_data\resume_rating\ratings_merged.csv` writes `rating_report.json` and `rating_report.md`: unsupported-claim rate (all drafted lines, and the lines the coordinator approved), missed-task rate (left-out sentences the raters say should have been a line), mean accuracy, clarity and professionalism, each with a 95% range from a bootstrap over whole reports (sentences of one report are not independent); Fleiss kappa for the two yes/no questions and the share of rater pairs within one point for the scales; breakdowns by the rules' reason and by the coordinator's decision; and the rule version. An item counts as unsupported or missed when at least half its raters say so. If the rules changed after the export, the report says that its numbers describe the old rules.
+
+Tests: `.venv\Scripts\python.exe -B -m unittest discover -s tests -p "test_resume_rating.py"`. Made-up data only, including an export, rate, merge, report round trip.
+
+## Speed (PLAN.md Phase 8)
+
+- Posting vectors are remembered by their exact skill text (`encode_with_cache` in `main.py`), up to `IC_ENCODING_CACHE` texts (default 2048, 0 turns it off). Every student of a class sends the same open postings, so a match request usually encodes only the student's own skills. The same text always gives the same vector: measured with the real model, scores differ from the uncached ones by at most 0.000001 (the sixth decimal, from batch rounding) and the order and τ flags are identical. A student's skills are never kept.
+- The O*NET skill lookup used to normalize skill names is built once for the service's catalog (`onet_skills.py`). Building it on each call cost about 0.5 s per match request.
+- The O*NET career index is built in a background thread when the service starts (`IC_WARM_UP=0` turns it off), so the first student who opens the fallback does not wait about 26 s. A request that arrives during the build waits for it. A failure (missing model or O*NET files) is only logged; the first request then reports it as before.
+
+## Resume-line model (optional, off by default)
+
+Resume bullets are drafted by rules (`resume_drafting.py`). With `IC_RESUME_MODEL=1` set for **both** services, a local instruction-tuned model (`resume_model.py`, Qwen2.5-1.5B-Instruct) then suggests a grammar fix for each line after a report is approved. The app service uses a suggestion only if it keeps the same words and numbers in the same order; only articles, I/my/our, "also"/"then", word endings and punctuation may differ. Otherwise the rule-drafted line stays. A coordinator still approves every bullet.
+
+1. `python download_model.py --resume-model` (about 3.1 GB, once).
+2. PowerShell: `$env:IC_RESUME_MODEL = '1'`, then start the servers from that window.
+
+Measured on the development PC (12 threads, no graphics card used), made-up sentences only: about 7 to 10 seconds a line and 6.7 GB of memory. It runs in the background, one line at a time. Without the strict check the model changed the meaning of some sentences (it added "Assisted", dropped it, added "patient" and lost a task), so the check must not be loosened without new testing. `resume_rating.py` exports rule-drafted reports only, so reports drafted with the model on are not rated; keep it off while collecting ratings for the rules.

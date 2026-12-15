@@ -102,6 +102,12 @@ function taskSubmissions(id){
         return Object.assign({}, x, {status, feedback: r ? r.feedback : x.feedback, statusClass: SUB_CLASS[status] || x.statusClass});
     });
 }
+// Resume lines of one report. Database accounts show only the bullets the coordinator approved; the browser
+// prototype keeps its single first-line bullet.
+function resumeLines(sub){
+    if(!sub || sub.status !== 'Verified') return [];
+    return sub.databaseReport ? (sub.approvedBullets || []) : (sub.bullet ? [sub.bullet] : []);
+}
 const allTaskIds = () => [...new Set(((getJSON('ic_session',{}) || {}).databaseAccount?databaseReportRecords.map(r=>r.taskId):Object.keys(taskData)).concat(getAllTasks().map(t => t.id)))];
 // Prototype stand-in for the AI resume bullet: first line of the report, cleaned up
 function draftBullet(raw){

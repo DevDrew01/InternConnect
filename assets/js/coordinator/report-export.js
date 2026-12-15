@@ -42,3 +42,25 @@ on('td-genPdfBtn', 'click', () => {
     logAudit('Exported the accomplishment report of ' + r.sub.name + ' (' + r.t.title + ') as PDF');
     showToast('PDF of ' + r.sub.name + "'s report downloaded.", 'success');
 });
+// The same report as a Word file with the school letterhead.
+on('td-genWordBtn', 'click', async () => {
+    if(!window.ICDocx){ showToast('The Word export could not load. Please reload the page and try again.', 'warn'); return; }
+    const r = currentReport(), fb = r.sub.feedback || (r.grade && r.grade.feedback);
+    const blocks = [
+        {type: 'para', text: cleanText(r.sub.meta || ''), muted: true, size: 20, after: 60},
+        {type: 'para', text: 'Status: ' + r.sub.status + (r.sub.late ? ' (late)' : ''), bold: true, size: 20},
+        {type: 'heading', text: 'ACCOMPLISHMENT REPORT'}, {type: 'para', text: cleanText(r.sub.raw || '')},
+        {type: 'heading', text: 'RESUME BULLET'}, {type: 'para', text: cleanText(r.sub.bullet || '')}
+    ];
+    if(r.grade || fb){
+        blocks.push({type: 'heading', text: 'GRADE AND FEEDBACK'});
+        if(r.grade) blocks.push({type: 'para', text: 'Grade: ' + r.grade.score + ' / ' + r.t.maxPoints, bold: true, after: 60});
+        if(fb) blocks.push({type: 'para', text: cleanText(fb)});
+    }
+    try {
+        await ICDocx.save({title: r.t.title, details: ['Accomplishment report  |  ' + r.sub.name], blocks, accent: ICDocx.accent(),
+            footer: 'InternConnect  |  ' + todayISO()}, reportName(r, 'docx'));
+    } catch(err){ console.error(err); showToast('Could not create the file. Please try again.', 'warn'); return; }
+    logAudit('Exported the accomplishment report of ' + r.sub.name + ' (' + r.t.title + ') as Word');
+    showToast('Word file of ' + r.sub.name + "'s report downloaded.", 'success');
+});
