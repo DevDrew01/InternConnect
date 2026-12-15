@@ -19,6 +19,7 @@ from onet_occupations import OccupationCatalog
 from onet_skills import ONET_DATA_DIR
 from careers import profile_text, rank_careers
 from privacy import clean_skills, remove_identifiers
+import resume_model
 from resume_drafting import METHOD as DRAFT_METHOD, build_skill_index, new_skills, review_report
 
 
@@ -36,6 +37,12 @@ log = logging.getLogger('internconnect.ai')
 
 @asynccontextmanager
 async def lifespan(_app):
+    if resume_model.enabled():
+        # Loaded here, alone and before any request: loading it while another model loads corrupted it in testing.
+        try:
+            resume_model.load()
+        except Exception:
+            log.warning('The resume model could not be loaded; resume lines stay rule-drafted.', exc_info=True)
     if WARM_UP:
         threading.Thread(target=warm_up, name='career-index', daemon=True).start()
     yield
@@ -260,6 +267,30 @@ def draft_resume(request: ReportRequest) -> dict:
 
 class EditRequest(ReportRequest):
     text: str = Field(min_length=1, max_length=500)
+
+
+class RewordRequest(BaseModel):
+    sentences: list[str] = Field(min_length=1, max_length=8)
+
+    @field_validator('sentences')
+    @classmethod
+    def not_too_long(cls, values: list[str]) -> list[str]:
+        if any(not value.strip() or len(value) > 2000 for value in values):
+            raise ValueError('Provide sentences of up to 2000 characters each.')
+        return values
+
+
+@app.post('/api/resume/reword')
+def reword_sentences(request: RewordRequest) -> dict:
+    """Grammar suggestions from the local model (IC_RESUME_MODEL=1). The app service decides which to use."""
+    if not resume_model.enabled():
+        return {'enabled': False, 'model': resume_model.MODEL_NAME, 'lines': []}
+    try:
+        lines = resume_model.reword(request.sentences)
+    except (RuntimeError, OSError, MemoryError) as error:
+        log.warning('The resume model could not run.', exc_info=True)
+        raise HTTPException(503, 'The resume model is not available.') from error
+    return {'enabled': True, 'model': resume_model.MODEL_NAME, 'lines': lines}
 
 
 @app.post('/api/resume/new-skills')

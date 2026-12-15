@@ -197,6 +197,19 @@ def plain(text):
     return re.sub(r'[\W_]', '', text.casefold())
 
 
+# The only words a grammar fix may add or take out. Everything else must stay, in the same order.
+LOOSE_WORDS = frozenset('a an the i my our also then'.split())
+KEPT = re.compile(r"\d(?:[\d,.]*\d)?%?\+?|[^\W\d_]+(?:'[^\W\d_]+)?[+#]*")
+
+
+def same_words(before, after):
+    """Whether two lines say the same words and numbers in the same order. Endings, articles and punctuation may differ."""
+    def words(text):
+        found = KEPT.findall(_flat(clean(text)).lower())
+        return [_stem(word) if word[-1].isalpha() else word for word in found if word not in LOOSE_WORDS]
+    return words(before) == words(after)
+
+
 def _spans(text, report):
     for match in EMAIL.finditer(text):
         yield 'email', match.span()

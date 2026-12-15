@@ -21,7 +21,7 @@ from db import database
 from coordinator_auth import coordinator
 from audit import record_report
 from resume_seals import FINE, check, seal
-from resume_warnings import clean, find, needs_tick, plain
+from resume_warnings import clean, find, needs_tick, plain, same_words
 from localtime import local_date
 
 router = APIRouter()
@@ -29,15 +29,20 @@ log = logging.getLogger(__name__)
 
 AI_URL = os.getenv('IC_AI_URL', 'http://127.0.0.1:8000').rstrip('/')
 AI_TIMEOUT_SECONDS = 5   # shorter than the pages wait for an answer
+# Optional grammar pass by the local model (ai-service/resume_model.py). About 10 s a line on the development PC, so it
+# only runs in the background after a report is approved. Set IC_RESUME_MODEL=1 for both services.
+MODEL_ON = os.getenv('IC_RESUME_MODEL', '').strip() == '1'
+MODEL_TIMEOUT_SECONDS = 300
+_writing = set()   # reports being worded now, so a page load does not save the rule lines first
 MAX_BULLETS = 8
 MAX_CHARS = 500
 MAX_SKIPPED = 301   # every sentence the AI service reads from one report, and one line saying the rest was not read
 MAX_REPORTS_PER_REQUEST = 25   # drafting is quick, but one request should not run without limit
 
 
-def ask_ai(path, body):
+def ask_ai(path, body, timeout=AI_TIMEOUT_SECONDS):
     request = Request(AI_URL + path, json.dumps(body).encode(), {'Content-Type': 'application/json'})
-    with urlopen(request, timeout=AI_TIMEOUT_SECONDS) as response:
+    with urlopen(request, timeout=timeout) as response:
         return json.loads(response.read())
 
 
@@ -81,7 +86,39 @@ def checked_drafts(result):
     return method[:30], drafts, skipped
 
 
-def generate(task_id, student_id):
+def reworded(method, drafts):
+    """(method, drafts) with the model's grammar fixes where they keep the same words. Unchanged when it cannot help."""
+    if not drafts:
+        return method, drafts
+    try:
+        answer = ask_ai('/api/resume/reword', {'sentences': [source for source, _, _ in drafts]}, MODEL_TIMEOUT_SECONDS)
+        lines, model = answer['lines'], answer['model']
+        if not (isinstance(lines, list) and len(lines) == len(drafts) and all(isinstance(line, str) for line in lines) and isinstance(model, str)):
+            raise ValueError('Unexpected rewording answer.')
+    except (OSError, ProtocolError, ValueError, KeyError, TypeError):
+        log.warning('The resume model did not answer; the rule-drafted lines are kept.', exc_info=True)
+        return method, drafts
+    result, changed = [], False
+    for (source, bullet, skills), line in zip(drafts, lines):
+        line = clean(line).rstrip(' .') + '.'
+        if line != bullet and len(line) <= MAX_CHARS and same_words(bullet, line):
+            bullet, changed = line, True
+        result.append((source, bullet, skills))
+    return (f'{method}+{model}'[:30] if changed else method), result
+
+
+def draft_after_approval(task_id, student_id):
+    """The background step after a report is approved."""
+    if not MODEL_ON:
+        return generate(task_id, student_id)
+    _writing.add((task_id, student_id))
+    try:
+        return generate(task_id, student_id, model=True)
+    finally:
+        _writing.discard((task_id, student_id))
+
+
+def generate(task_id, student_id, model=False):
     """Draft the bullets of one approved report, once. True when its drafts are saved, now or earlier."""
     with database() as connection:
         cursor = connection.cursor(dictionary=True)
@@ -98,6 +135,8 @@ def generate(task_id, student_id):
     except (OSError, ProtocolError, ValueError, KeyError, TypeError):
         log.warning('Resume drafting is unavailable for task %s; it will be retried.', task_id, exc_info=True)
         return False
+    if model:
+        method, drafts = reworded(method, drafts)
     try:
         with database() as connection:
             cursor = connection.cursor()
@@ -165,7 +204,8 @@ def task_bullets(task_id: str = Query(min_length=1, max_length=64), account=Depe
                        (task_id, account['id']))
         missing = [row['student_id'] for row in cursor.fetchall()]
     waiting = len(missing)
-    for student_id in missing[:MAX_REPORTS_PER_REQUEST]:
+    writing = [student_id for student_id in missing if (task_id, student_id) in _writing]
+    for student_id in [each for each in missing if each not in writing][:MAX_REPORTS_PER_REQUEST]:
         if not generate(task_id, student_id):
             break   # the AI service is not answering; do not make the coordinator wait for every report
         waiting -= 1
@@ -175,6 +215,10 @@ def task_bullets(task_id: str = Query(min_length=1, max_length=64), account=Depe
                        'JOIN resume_drafts d ON d.task_id=r.task_id AND d.student_id=r.student_id AND d.report_version=r.version '
                        'WHERE r.task_id=%s AND o.coordinator_id=%s', (task_id, account['id']))
         drafted = [row['email'] for row in cursor.fetchall()]
+        being_written = []
+        if writing:
+            cursor.execute('SELECT email FROM student_accounts WHERE id IN (' + ','.join(['%s'] * len(writing)) + ')', tuple(writing))
+            being_written = [row['email'] for row in cursor.fetchall()]
         cursor.execute('SELECT b.*,s.email,r.raw,c.reason AS edit_reason FROM resume_bullets b JOIN student_accounts s ON s.id=b.student_id '
                        'JOIN coordinator_batches o ON o.class_code=s.class_code ' + REPORT +
                                               'WHERE b.task_id=%s AND o.coordinator_id=%s ORDER BY b.student_id,b.report_version,b.position',
@@ -205,7 +249,7 @@ def task_bullets(task_id: str = Query(min_length=1, max_length=64), account=Depe
                        (task_id, account['id']))
         skipped = [dict(id=row['id'], email=row['email'], source=row['source_text'], reason=row['reason'],
                         usable=usable(row), request=requests.get((None, row['id']))) for row in cursor.fetchall()]
-    return {'bullets': bullets, 'skipped': skipped, 'drafted': drafted, 'waiting': waiting}
+    return {'bullets': bullets, 'skipped': skipped, 'drafted': drafted, 'waiting': waiting, 'writing': being_written}
 
 
 def usable(row):

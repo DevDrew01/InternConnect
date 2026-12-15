@@ -9,7 +9,7 @@ from student_auth import student
 from alumni import intern
 from coordinator_auth import coordinator
 from audit import record_report
-from resume_bullets import approved_bullets, generate
+from resume_bullets import approved_bullets, draft_after_approval
 
 router=APIRouter()
 
@@ -127,5 +127,5 @@ def decide(task_id:str,body:Decision,account=Depends(coordinator),background:Bac
             record_report(cursor,task_id,'coordinator',account['id'],report['student_id'],
                           action+(' ('+str(body.score)+' points)' if body.score is not None else ''))
     if body.status=='Verified' and background is not None:
-        background.add_task(generate,task_id,report['student_id'])   # after the approval is saved
+        background.add_task(draft_after_approval,task_id,report['student_id'])   # after the approval is saved
     return {'ok':True}
