@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 import mysql.connector
 from db import database
 from security import hash_password, token_hash
-from student_auth import RegistrationProfile, STUDENT_QUERY, public_student, plain_text, signup_rate
+from student_auth import RegistrationProfile, STUDENT_QUERY, public_student, plain_text, signup_rate, record_consent
 from localtime import local_date
 from student_resume import Photo
 from school_settings import hours_for_program
@@ -148,6 +148,7 @@ def register(body: CoordinatorRegistration):
             account_id = cursor.lastrowid
             cursor.execute('INSERT INTO student_batches (code,program,school,theme) VALUES (%s,%s,%s,%s)', (body.classCode, body.program, body.school, body.theme))
             cursor.execute('INSERT INTO coordinator_batches (class_code,coordinator_id,created_at) VALUES (%s,%s,UTC_TIMESTAMP())', (body.classCode, account_id))
+            record_consent(cursor, body.classCode, 'coordinator', account_id)
     except mysql.connector.IntegrityError as error:
         if error.errno == 1062:
             raise HTTPException(409, 'This email or class code is already registered. Use a new class code, or sign in.') from None

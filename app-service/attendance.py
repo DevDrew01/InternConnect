@@ -352,6 +352,10 @@ def absence_and_holiday_rows(cursor,placed,items,today):
     return rows
 
 
+# A company needs the hours, not the evidence: photos, coordinates and the intern's explanation are for the coordinator (RA 10173).
+NOT_FOR_COMPANIES=('photoIn','photoOut','lat','lng','latOut','lngOut','captureCode','note')
+
+
 def records(where,args,scope):
     with database() as connection:
         cursor=connection.cursor(dictionary=True)
@@ -369,6 +373,8 @@ def records(where,args,scope):
             result.append(item)
         result.extend(absence_and_holiday_rows(cursor,placed,result,today))
         result.sort(key=lambda item:item['date'],reverse=True)
+        if scope=='partner':
+            result=[{key:value for key,value in item.items() if key not in NOT_FOR_COMPANIES} for item in result]
         return {'attendance':result}
 
 

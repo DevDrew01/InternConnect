@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 import mysql.connector
 from db import database
 from security import hash_password
-from student_auth import StudentRegistration, student, signup_rate
+from student_auth import record_consent, StudentRegistration, student, signup_rate
 from coordinator_auth import coordinator, owned_batch
 from audit import record
 from localtime import today as local_today
@@ -35,8 +35,6 @@ class AlumniRegistration(StudentRegistration):
     classCode: str = Field(default='', max_length=100)   # not asked; the server chooses the class
     program: str = Field(min_length=1, max_length=150)
     graduationYear: int = Field(ge=1990, le=2100)
-    consent: bool
-
     @field_validator('program')
     @classmethod
     def program_chosen(cls, value):
@@ -49,13 +47,6 @@ class AlumniRegistration(StudentRegistration):
     def not_in_the_future(cls, value):
         if value > date.today().year:
             raise ValueError('The graduation year cannot be in the future.')
-        return value
-
-    @field_validator('consent')
-    @classmethod
-    def agreed(cls, value):
-        if not value:
-            raise ValueError('Agree to the data privacy notice to continue.')
         return value
 
 
@@ -75,8 +66,10 @@ def register(body: AlumniRegistration):
             email_codes.consume(cursor, body.email, body.emailToken)   # the owner proved they read this email (D12)
             cursor.execute('INSERT INTO student_accounts (email,password_hash,name,student_number,class_code,school_email,personal_email,avatar,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP())',
                            (body.email, encoded, body.name, body.studentNumber, batch['code'], body.schoolEmail, body.personalEmail, body.avatar))
+            student_id = cursor.lastrowid
             cursor.execute("INSERT INTO student_alumni (student_id,source,state,graduation_year,requested_at) VALUES (%s,'graduate','pending',%s,UTC_TIMESTAMP())",
-                           (cursor.lastrowid, body.graduationYear))
+                           (student_id, body.graduationYear))
+            record_consent(cursor, batch['code'], 'student', student_id)
     except mysql.connector.IntegrityError as error:
         if error.errno == 1062:
             raise HTTPException(409, 'This email is already registered. Sign in instead.') from None
