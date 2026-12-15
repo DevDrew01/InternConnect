@@ -1,6 +1,48 @@
 # InternConnect
 
-An internship monitoring portal with AI-assisted resume drafting, job postings and content-based matching. Work in progress.
+An internship (OJT) monitoring portal with AI-assisted resume drafting, job postings and content-based job matching. Built as a BS Computer Science thesis project for PHINMA - St. Jude College Dasmariñas, Cavite.
+
+Work in progress: it runs locally and has not been deployed yet.
+
+## What it does
+
+**Interns and alumni**
+- Time in and out with a camera photo and a location check
+- Submit reports, and get resume lines drafted from the approved ones
+- Build a resume and export it to PDF
+- See job postings ranked by how close they are to their skills, with career suggestions when nothing is close enough
+
+**OJT coordinators**
+- Approve sign-ups, manage classes, attendance, holidays and reports
+- Approve, edit or reject each drafted resume line
+- Track placements, signed documents and partner agreements (MOA/MOU)
+- Export records to PDF or Word, and review the audit trail
+
+**Partner companies**
+- Post internships and jobs, and answer applications
+- Follow their interns' hours and share documents
+- Check a resume code to confirm which lines the coordinator verified
+
+## How the AI parts work
+
+- **Matching** compares skills using a Sentence-BERT model (`all-MiniLM-L6-v2`) that runs on the same machine, with skill names normalized using O*NET. A match score is a similarity score, not a chance of getting hired.
+- **Resume lines** are drafted by rules from the intern's own approved reports. Nothing reaches the resume until a coordinator approves it. An optional local model can suggest grammar fixes.
+
+No data is sent to an outside AI service.
+
+## Built with
+
+- HTML, JavaScript and Tailwind CSS
+- Python and FastAPI: an account and data API (port 8001) and an AI service (port 8000)
+- MySQL 8
+
+```
+pages/, assets/   website
+app-service/      accounts, records and attendance API
+ai-service/       matching, career suggestions and resume drafting
+scripts/          local launcher
+deploy/           server setup files
+```
 
 ## Set up on a new Windows PC
 
