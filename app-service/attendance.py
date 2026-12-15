@@ -249,7 +249,7 @@ def perform_clock(body,account):
             payload=dict(date=day,timeIn=minute,timeOut=None,hours=0,lat=body.lat,lng=body.lng,dist=dist,
                 accuracy=body.accuracy,photoIn=body.photo,captureCode=capture_code,status=status,remote=remote,flags=flags,
                 radius=radius,place=site['place'] if site else 'Remote (work from home)',live=True)
-            cursor.execute('INSERT INTO student_attendance (student_id,work_date,clock_in,payload,review) VALUES (%s,%s,%s,%s,\'\')',(account['id'],day,utc,json.dumps(field_crypto.protect_keys(payload,field_crypto.PHOTO_KEYS))))
+            cursor.execute('INSERT INTO student_attendance (student_id,work_date,clock_in,payload,review) VALUES (%s,%s,%s,%s,\'\')',(account['id'],day,utc,json.dumps(field_crypto.protect_keys(payload,field_crypto.ATTENDANCE_KEYS))))
             reasons=flags+([] if on_schedule else ['holiday' if holiday else 'outside schedule'])
             note='Time in'
         else:
@@ -268,7 +268,7 @@ def perform_clock(body,account):
                 payload['flags']=list(payload.get('flags') or [])+[flag+' (time out)' for flag in flags]
                 if payload['status']!='Outside schedule':
                     payload['status']='Flagged'
-            cursor.execute('UPDATE student_attendance SET clock_out=%s,payload=%s WHERE student_id=%s AND work_date=%s',(utc,json.dumps(field_crypto.protect_keys(payload,field_crypto.PHOTO_KEYS)),account['id'],day))
+            cursor.execute('UPDATE student_attendance SET clock_out=%s,payload=%s WHERE student_id=%s AND work_date=%s',(utc,json.dumps(field_crypto.protect_keys(payload,field_crypto.ATTENDANCE_KEYS)),account['id'],day))
             reasons=flags
             status=payload['status']
             note='Time out'
@@ -365,7 +365,7 @@ def records(where,args,scope):
         cursor.execute(QUERY+where+' ORDER BY r.work_date DESC',args)
         result=[]
         for row in cursor.fetchall():
-            item=field_crypto.reveal_keys(unpack(row['payload']),field_crypto.PHOTO_KEYS)
+            item=field_crypto.reveal_keys(unpack(row['payload']),field_crypto.ATTENDANCE_KEYS)
             item.update(email=row['email'],name=row['name'],review=row['review'],note=unpack(row['note']) if row['note'] else None)
             item['hours']=credited(item,row['review'])
             if not row['clock_out']:
