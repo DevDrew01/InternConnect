@@ -420,3 +420,40 @@ a.student-activity-row:focus-visible { outline:2px solid var(--accent); outline-
 #profileDialog{margin:auto;border:0;}
 /* An empty-table message stays in the visible part of a table that scrolls sideways on a phone. */
 .table-empty-note{position:sticky;left:1.25rem;max-width:calc(100vw - 6rem);}
+
+/* "Your profile" window (assets/js/core/shell.js). Colours follow the chosen theme. */
+.profile-dialog{width:min(360px,calc(100vw - 32px));padding:0;border:0;border-radius:16px;overflow:hidden;margin:auto;box-shadow:0 24px 48px -12px rgba(15,23,42,.35);background:#fff;color:#0f172a;}
+.profile-dialog::backdrop{background:rgba(15,23,42,.5);backdrop-filter:blur(2px);}
+.profile-dialog[open]{animation:profile-pop .16s ease-out;}
+@keyframes profile-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.profile-dialog[open]{animation:none}}
+.profile-dialog__band{position:relative;height:92px;background:radial-gradient(120% 140% at 85% 0%,var(--glowA),transparent 60%),linear-gradient(160deg,var(--bd8),var(--bd));display:flex;align-items:flex-start;justify-content:center;padding-top:16px;}
+.profile-dialog__title{margin:0;color:#fff;font-size:15px;font-weight:700;letter-spacing:.01em;}
+.profile-dialog__x{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:9999px;border:0;background:rgba(255,255,255,.08);color:#cbd5e1;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.profile-dialog__x:hover{background:rgba(255,255,255,.16);color:#fff;}
+.profile-dialog__body{padding:0 24px 22px;text-align:center;}
+.profile-dialog__photo{position:relative;display:block;width:112px;height:112px;margin:-50px auto 0;padding:0;border:4px solid #fff;border-radius:9999px;background:#e2e8f0;cursor:pointer;box-shadow:0 8px 20px -8px rgba(15,23,42,.35);}
+.profile-dialog__avatar{display:flex;width:100%;height:100%;border-radius:9999px;overflow:hidden;align-items:center;justify-content:center;font-size:30px;font-weight:700;color:#475569;}
+.profile-dialog__avatar img{width:100%;height:100%;object-fit:cover;display:block;}
+.profile-dialog__hover{position:absolute;inset:0;border-radius:9999px;background:rgba(15,23,42,.55);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;opacity:0;transition:opacity .15s;}
+.profile-dialog__photo:hover .profile-dialog__hover,.profile-dialog__photo:focus-visible .profile-dialog__hover,.profile-dialog.is-dragging .profile-dialog__hover{opacity:1;}
+.profile-dialog__badge{position:absolute;right:2px;bottom:2px;width:32px;height:32px;border-radius:9999px;border:3px solid #fff;background:var(--bd8);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;}
+.profile-dialog__name{margin-top:12px;font-size:16px;font-weight:700;color:#0f172a;overflow-wrap:anywhere;}
+.profile-dialog__email{margin-top:2px;font-size:12.5px;color:#64748b;word-break:break-all;}
+.profile-dialog__role{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:9999px;background:#f1f5f9;border:1px solid #e2e8f0;color:#475569;font-size:11px;font-weight:600;}
+.profile-dialog__message{min-height:34px;margin:14px 0 0;padding:8px 10px;border-radius:10px;background:#f8fafc;color:#64748b;font-size:12px;line-height:1.4;}
+.profile-dialog__message[data-kind="ok"]{background:#ecfdf5;color:#047857;}
+.profile-dialog__message[data-kind="error"]{background:#fef2f2;color:#b91c1c;}
+.profile-dialog__actions{display:flex;gap:8px;margin-top:14px;}
+.profile-dialog__actions[hidden]{display:none;}
+.profile-dialog__actions button{min-height:44px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;}
+.profile-dialog__primary{flex:1;border:0;background:var(--bd);color:#fff;}
+.profile-dialog__primary:hover{background:var(--bd8);}
+.profile-dialog__secondary{border:1px solid #e2e8f0;background:#fff;color:#334155;}
+.profile-dialog__secondary:hover{background:#f8fafc;}
+.profile-dialog__danger{border:1px solid #fecaca;background:#fff;color:#dc2626;}
+.profile-dialog__danger:hover{background:#fef2f2;}
+.profile-dialog__danger[hidden]{display:none;}
+.profile-dialog button:focus-visible{outline:2px solid var(--b400);outline-offset:2px;}
+.profile-dialog.is-busy button{opacity:.6;cursor:wait;}
+.profile-dialog.is-dragging{box-shadow:0 0 0 3px var(--b400),0 24px 48px -12px rgba(15,23,42,.35);}
