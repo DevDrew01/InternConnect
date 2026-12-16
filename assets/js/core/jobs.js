@@ -97,7 +97,7 @@ function myJobApps(me){ return getJSON(JOB_APPS_KEY, {})[jmKey(me)] || []; }
 function jobStatusSelect(key, job, cur){
     const app = (getJSON(JOB_APPS_KEY, {})[key] || []).find(a => a.job === job);
     const readOnly = app?.databaseApplication && ((getJSON('ic_session', {}) || {}).role !== 'partnercompany' || cur !== 'Pending');
-    return '<select' + (readOnly ? ' disabled' : '') + ' data-jobstatus="' + esc(key) + '" data-job="' + esc(job) + '" class="border border-slate-300 rounded-md px-2 py-1 text-[11.5px] bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">'
+    return '<select' + (readOnly ? ' disabled' : '') + ' aria-label="Application status" data-jobstatus="' + esc(key) + '" data-job="' + esc(job) + '" class="border border-slate-300 rounded-md px-2 py-1 text-[11.5px] bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">'
       + ['Pending', 'Accepted', 'Not Selected'].map(s => '<option' + (s === cur ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>';
 }
 function jobBadge(st){

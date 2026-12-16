@@ -13,7 +13,7 @@ function openSiteModal(company){
     const field = 'w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] bg-white focus:outline-none focus:ring-2 focus:ring-sky-400';
     if(!m){
         document.body.insertAdjacentHTML('beforeend', '<div id="siteModal" class="hidden fixed inset-0 bg-black/40 z-50 items-center justify-center p-4"><div class="bg-white rounded-xl w-full max-w-md p-6 shadow-xl">'
-          + '<div class="flex items-center justify-between mb-1"><h3 class="font-bold text-slate-900">Office location &amp; geofence</h3><button data-site="close" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button></div>'
+          + '<div class="flex items-center justify-between mb-1"><h3 class="font-bold text-slate-900">Office location &amp; geofence</h3><button data-site="close" aria-label="Close" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button></div>'
           + '<p id="siteCompany" class="text-[12px] text-slate-500 mb-4"></p>'
           + '<label class="text-[12.5px] font-medium text-slate-600 block mb-1" for="sitePlace">Place name</label><input id="sitePlace" class="' + field + ' mb-3">'
           + '<label class="text-[12.5px] font-medium text-slate-600 block mb-1" for="siteCoords">Location</label><div class="flex gap-2 mb-1"><input id="siteCoords" placeholder="Paste a Google Maps link or lat, lng" class="' + field + '">'
@@ -21,7 +21,7 @@ function openSiteModal(company){
           + '<a id="sitePreview" target="_blank" rel="noopener" class="text-[11.5px] text-sky-600 hover:underline"><i class="fa-solid fa-map-location-dot mr-1"></i>Check the pin on Google Maps</a>'
           + '<label class="text-[12.5px] font-medium text-slate-600 block mt-3 mb-1" for="siteRadius">Geofence radius</label><select id="siteRadius" class="' + field + '">' + RADIUS_OPTIONS.map(r => '<option value="' + r + '">' + r + ' m</option>').join('') + '</select>'
           + '<p class="text-[11px] text-slate-400 mt-1.5">Use a bigger radius for large compounds or weak GPS indoors. Clock-ins outside it are flagged for your review. Past records keep their status.</p>'
-          + '<div class="flex justify-end gap-2.5 mt-5"><button data-site="close" class="text-[12.5px] font-medium text-slate-500 hover:text-slate-700 px-3.5 py-2">Cancel</button><button data-site="save" class="text-[12.5px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-4 py-2.5 rounded-md">Save</button></div></div></div>');
+          + '<div class="flex justify-end gap-2.5 mt-5"><button data-site="close" aria-label="Close" class="text-[12.5px] font-medium text-slate-500 hover:text-slate-700 px-3.5 py-2">Cancel</button><button data-site="save" class="text-[12.5px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-4 py-2.5 rounded-md">Save</button></div></div></div>');
         m = document.getElementById('siteModal');
         const preview = () => { const c = parseCoords(document.getElementById('siteCoords').value); const a = document.getElementById('sitePreview'); a.classList.toggle('hidden', !c); if(c) a.href = mapsLink(c); };
         m.addEventListener('input', preview);

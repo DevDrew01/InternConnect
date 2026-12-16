@@ -64,7 +64,7 @@ function renderRoster(){
         const date = m.completedAt || todayISO();
         return '<tr><td class="px-4 py-3">' + memberName(m) + '</td>'
           + '<td class="px-4 py-3 text-slate-600">' + formatDate(date) + '</td>'
-          + '<td class="px-4 py-3"><select data-act="employment" data-id="' + esc(m.id) + '" class="border border-slate-300 rounded-md px-2 py-1 text-[11.5px] bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">'
+          + '<td class="px-4 py-3"><select aria-label="Work status" data-act="employment" data-id="' + esc(m.id) + '" class="border border-slate-300 rounded-md px-2 py-1 text-[11.5px] bg-white focus:outline-none focus:ring-2 focus:ring-sky-400">'
           +   '<option value="seeking"' + (m.employment === 'employed' ? '' : ' selected') + '>Seeking work</option>'
           +   '<option value="employed"' + (m.employment === 'employed' ? ' selected' : '') + '>Employed</option></select></td>'
           + '<td class="px-4 py-3 text-slate-600">' + retainUntil(date) + '</td></tr>';

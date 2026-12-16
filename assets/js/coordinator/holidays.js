@@ -4,13 +4,13 @@ function holidayModal(){
     const field = 'border border-slate-300 rounded-md px-3 py-2 text-[13px] bg-white focus:outline-none focus:ring-2 focus:ring-sky-400';
     if(!m){
         document.body.insertAdjacentHTML('beforeend', '<div id="holidayModal" class="hidden fixed inset-0 bg-black/40 z-50 items-center justify-center p-4"><div class="bg-white rounded-xl w-full max-w-lg p-6 shadow-xl">'
-          + '<div class="flex items-center justify-between mb-1"><h3 class="font-bold text-slate-900">Holidays &amp; no-work days</h3><button data-hol="close" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button></div>'
+          + '<div class="flex items-center justify-between mb-1"><h3 class="font-bold text-slate-900">Holidays &amp; no-work days</h3><button data-hol="close" aria-label="Close" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button></div>'
           + '<p class="text-[12px] text-slate-500 mb-4">Interns are not marked absent on these days. Applies to the whole batch.</p>'
           + '<div id="holList" class="max-h-56 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg mb-4"></div>'
           + '<div class="text-[12.5px] font-medium text-slate-600 mb-1">Add a day</div>'
-          + '<select id="holPreset" class="' + field + ' w-full mb-2"></select>'
-          + '<div class="grid grid-cols-[140px_1fr] gap-2 mb-2"><input id="holDate" type="date" class="' + field + '"><input id="holName" type="text" placeholder="Name (e.g. Class suspension, Company anniversary)" class="' + field + '"></div>'
-          + '<div class="flex items-center gap-2"><select id="holType" class="' + field + ' flex-1"><option>Regular holiday</option><option>Special non-working day</option><option>Class / work suspension</option><option>Company no-work day</option></select>'
+          + '<select id="holPreset" aria-label="Choose a holiday" class="' + field + ' w-full mb-2"></select>'
+          + '<div class="grid grid-cols-[140px_1fr] gap-2 mb-2"><input id="holDate" type="date" aria-label="Date" class="' + field + '"><input id="holName" type="text" aria-label="Name of the day" placeholder="Name (e.g. Class suspension, Company anniversary)" class="' + field + '"></div>'
+          + '<div class="flex items-center gap-2"><select id="holType" aria-label="Kind of day" class="' + field + ' flex-1"><option>Regular holiday</option><option>Special non-working day</option><option>Class / work suspension</option><option>Company no-work day</option></select>'
           + '<button data-hol="add" class="text-[12.5px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-4 py-2 rounded-md">Add</button></div>'
           + '<p class="text-[11px] text-slate-400 mt-2">Check the official proclamation for moved or added holidays (e.g. Eid\'l Fitr, Eid\'l Adha) and add them manually.</p></div></div>');
         m = document.getElementById('holidayModal');

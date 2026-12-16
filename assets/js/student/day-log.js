@@ -45,8 +45,8 @@ function initStudentDayLog(mine){
             + '<div class="text-[13px] font-semibold text-slate-800">' + (r.note ? 'Your explanation' : 'Explain this day') + '</div>'
             + '<div class="text-[11.5px] text-slate-500 mb-2">' + why + ' Your coordinator sees this before reviewing it.</div>'
             + (r.note ? '<div class="mb-2">' + quote + '</div>' : '')
-            + '<select id="explainType" class="' + field + ' mb-2">' + ATT_REASONS.map(x => '<option' + (r.note && r.note.type === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>'
-            + '<textarea id="explainText" rows="3" maxlength="300" placeholder="e.g. Sent by my supervisor to install the POS at the Molino branch" class="' + field + '">' + (r.note ? esc(r.note.reason) : '') + '</textarea>'
+            + '<select id="explainType" aria-label="Reason" class="' + field + ' mb-2">' + ATT_REASONS.map(x => '<option' + (r.note && r.note.type === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>'
+            + '<textarea id="explainText" aria-label="Explanation" rows="3" maxlength="300" placeholder="e.g. Sent by my supervisor to install the POS at the Molino branch" class="' + field + '">' + (r.note ? esc(r.note.reason) : '') + '</textarea>'
             + '<div class="flex justify-end mt-2"><button id="explainSend" class="text-[12.5px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-3.5 py-2 rounded-md transition">' + (r.note ? 'Update explanation' : 'Send to coordinator') + '</button></div></div>');
         document.getElementById('explainSend').onclick = async () => {
             const reason = document.getElementById('explainText').value.trim();

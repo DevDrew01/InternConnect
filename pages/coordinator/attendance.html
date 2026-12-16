@@ -19,7 +19,7 @@
 <div class="flex min-h-screen">
 
     <!-- Mobile Burger Button -->
-    <button id="mobileToggle" class="lg:hidden fixed top-3 left-3 z-50 bg-slate-900 text-white w-9 h-9 rounded-md flex items-center justify-center shadow-lg">
+    <button id="mobileToggle" aria-label="Open menu" class="lg:hidden fixed top-3 left-3 z-50 bg-slate-900 text-white w-9 h-9 rounded-md flex items-center justify-center shadow-lg">
         <i class="fa-solid fa-bars"></i>
     </button>
 
@@ -35,10 +35,10 @@
                 <a href="overview.html" class="block text-white font-bold text-[15px] leading-tight" aria-label="InternConnect overview">InternConnect</a>
                 <div class="text-[10.5px] text-slate-400 tracking-wide">AI-Powered Internship Monitoring Platform</div>
             </div>
-            <button id="collapseBtn" class="hidden lg:flex ml-auto w-8 h-8 rounded-md items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0">
+            <button id="collapseBtn" aria-label="Collapse or expand menu" class="hidden lg:flex ml-auto w-8 h-8 rounded-md items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0">
                 <i class="fa-solid fa-angles-left transition-transform"></i>
             </button>
-            <button id="mobileCloseBtn" class="lg:hidden ml-auto w-8 h-8 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0">
+            <button id="mobileCloseBtn" aria-label="Close menu" class="lg:hidden ml-auto w-8 h-8 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
@@ -121,7 +121,7 @@
 
                 <!-- Notifications -->
                 <div class="relative">
-                    <button id="notifBtn" class="relative w-9 h-9 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-100 transition">
+                    <button id="notifBtn" aria-label="Notifications" class="relative w-9 h-9 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-100 transition">
                         <i class="fa-regular fa-bell"></i>
                         <span class="notification-dot hidden absolute top-1 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white"></span>
                     </button>
@@ -195,10 +195,10 @@
         <div class="flex flex-wrap items-center gap-2.5 bg-white rounded-xl border border-slate-200 p-3 shadow-sm">
           <div class="relative flex-1 min-w-[180px]">
             <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-            <input id="studentSearch" type="text" placeholder="Search student name or ID..." class="w-full border border-slate-200 rounded-md pl-8 pr-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
+            <input id="studentSearch" aria-label="Search student name or ID" type="text" placeholder="Search student name or ID..." class="w-full border border-slate-200 rounded-md pl-8 pr-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
           </div>
-          <select id="companyFilter" class="border border-slate-200 rounded-md px-3 py-2 text-[13px] text-slate-600 focus:outline-none focus:ring-2 focus:ring-sky-400"><option value="">All Partner Companies</option></select>
-          <select id="statusFilter" class="border border-slate-200 rounded-md px-3 py-2 text-[13px] text-slate-600 focus:outline-none focus:ring-2 focus:ring-sky-400">
+          <select id="companyFilter" aria-label="Filter by company" class="border border-slate-200 rounded-md px-3 py-2 text-[13px] text-slate-600 focus:outline-none focus:ring-2 focus:ring-sky-400"><option value="">All Partner Companies</option></select>
+          <select id="statusFilter" aria-label="Filter by status" class="border border-slate-200 rounded-md px-3 py-2 text-[13px] text-slate-600 focus:outline-none focus:ring-2 focus:ring-sky-400">
             <option value="">All Attendance Status</option>
             <option value="On-site">On-site</option>
             <option value="Remote">Remote</option>
@@ -248,7 +248,7 @@
 <!-- jsPDF/AutoTable: build the PDF export (this page only) -->
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.5.31/dist/jspdf.plugin.autotable.min.js" integrity="sha384-vuyrTV5nkscLp1knFvt+FIHfKKzmROBq5reruhMRslauj54mW+l2B8b6szMN6lCL" crossorigin="anonymous"></script>
-<script src="../../assets/js/core/dialogs.js"></script>
+<script src="../../assets/js/core/dialogs.js?v=20261217-a11y"></script>
 <script src="../../assets/js/core/discard-guard.js"></script>
 <script src="../../assets/js/core/navigation.js?v=20261129-noadmin"></script>
 <script src="../../assets/js/core/ui.js?v=20261202-toast"></script>
@@ -263,7 +263,7 @@
 <script src="../../assets/js/core/calendar.js?v=20261030-fast-picker"></script>
 <script src="../../assets/js/core/shell.js?v=20261216-profile"></script>
 <script src="../../assets/js/script.js"></script><script src="../../assets/js/core/date.js"></script>
-<script src="../../assets/js/core/jobs.js?v=20261209-stage2"></script>
+<script src="../../assets/js/core/jobs.js?v=20261217-a11y"></script>
 <script src="../../assets/js/core/school.js?v=20261205-school"></script>
     <script src="../../assets/js/export-logo-transparent.js"></script><script src="../../assets/js/export-logo-layout.js"></script><script src="../../assets/js/core/export-layout.js"></script><script src="../../assets/js/core/docx.js?v=20261213-word"></script>
 <script src="../../assets/js/core/postings-api.js?v=20261210-deletion"></script>
@@ -274,6 +274,6 @@
 <script src="../../assets/js/core/text.js"></script>
 <script src="../../assets/js/coordinator/attendance-export.js?v=20261213-word"></script>
 <script src="../../assets/js/coordinator/attendance.js"></script>
-<script src="../../assets/js/coordinator/holidays.js?v=20261126-profile"></script>
+<script src="../../assets/js/coordinator/holidays.js?v=20261217-a11y"></script>
 </body>
 </html>

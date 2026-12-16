@@ -14,7 +14,7 @@
 </head>
 <body class="bg-slate-100 text-slate-800" data-role="student" data-page="daylog">
 <div class="flex min-h-screen">
-<button id="mobileToggle" class="lg:hidden fixed top-3 left-3 z-50 bg-slate-900 text-white w-9 h-9 rounded-md flex items-center justify-center shadow-lg"><i class="fa-solid fa-bars"></i></button>
+<button id="mobileToggle" aria-label="Open menu" class="lg:hidden fixed top-3 left-3 z-50 bg-slate-900 text-white w-9 h-9 rounded-md flex items-center justify-center shadow-lg"><i class="fa-solid fa-bars"></i></button>
 <aside class="fixed lg:sticky top-0 left-0 h-screen w-64 flex-shrink-0 bg-slate-900 text-slate-300 flex flex-col z-40 -translate-x-full lg:translate-x-0 transition-transform duration-200" id="sidebar">
 <div class="brand-row flex items-center gap-2.5 px-5 py-5 border-b border-white/10">
 <a href="overview.html" class="w-9 h-9 flex items-center justify-center text-sky-600 flex-shrink-0" aria-label="InternConnect overview">
@@ -25,7 +25,7 @@
 <div class="text-[10.5px] text-slate-400 tracking-wide truncate">Student &amp; Alumni Portal</div>
 </div>
 <button id="collapseBtn" type="button" class="hidden lg:flex ml-auto w-8 h-8 rounded-md items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0" aria-label="Collapse sidebar" title="Collapse sidebar"><i class="fa-solid fa-angles-left"></i></button>
-<button class="lg:hidden ml-auto w-8 h-8 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0" id="mobileCloseBtn">
+<button class="lg:hidden ml-auto w-8 h-8 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0" id="mobileCloseBtn" aria-label="Close menu">
 <i class="fa-solid fa-xmark"></i>
 </button>
 </div>
@@ -73,7 +73,7 @@
 <span class="hidden items-center gap-1 text-[10px] font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-2 py-1 rounded-full cursor-pointer whitespace-nowrap" id="alumniPendingBadge" title="Waiting for coordinator approval"><i class="fa-solid fa-clock"></i> Pending</span>
 </div>
 <div class="relative">
-<button class="relative w-9 h-9 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-100 transition" id="notifBtn">
+<button class="relative w-9 h-9 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-100 transition" id="notifBtn" aria-label="Notifications">
 <i class="fa-regular fa-bell"></i>
 <span class="notification-dot hidden absolute top-1 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white"></span>
 </button>
@@ -126,7 +126,7 @@
 </div>
 
 <div id="toastContainer"></div>
-<script src="../../assets/js/core/dialogs.js"></script>
+<script src="../../assets/js/core/dialogs.js?v=20261217-a11y"></script>
 <script src="../../assets/js/core/discard-guard.js"></script>
 <script src="../../assets/js/core/navigation.js?v=20261129-noadmin"></script>
 <script src="../../assets/js/core/ui.js?v=20261202-toast"></script>
@@ -142,14 +142,14 @@
 <script src="../../assets/js/core/calendar.js?v=20261030-fast-picker"></script>
 <script src="../../assets/js/core/shell.js?v=20261216-profile"></script>
 <script src="../../assets/js/script.js"></script><script src="../../assets/js/core/date.js"></script>
-<script src="../../assets/js/core/jobs.js?v=20261209-stage2"></script>
+<script src="../../assets/js/core/jobs.js?v=20261217-a11y"></script>
 <script src="../../assets/js/core/school.js?v=20261205-school"></script>
 <script src="../../assets/js/student/runtime.js?v=20261205-school"></script>
 <script src="../../assets/js/student/attendance.js?v=20261216-phone"></script>
 <script src="../../assets/js/student/task-records.js?v=20261205-choose"></script>
 <script src="../../assets/js/student/document-viewer.js?v=20261030"></script>
-<script src="../../assets/js/student/internship-overview.js?v=20261215-topmatch"></script>
-<script src="../../assets/js/student/day-log.js?v=20261126-profile"></script>
+<script src="../../assets/js/student/internship-overview.js?v=20261217-a11y"></script>
+<script src="../../assets/js/student/day-log.js?v=20261217-a11y"></script>
 <script src="../../assets/js/student/notifications.js?v=20261130-bullets"></script>
 <script src="../../assets/js/student/account.js?v=20261210-alumni"></script>
 <script src="../../assets/js/core/postings-api.js?v=20261210-deletion"></script>

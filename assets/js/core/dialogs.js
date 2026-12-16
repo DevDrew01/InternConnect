@@ -39,6 +39,7 @@ function askInput(message, value){
             + '<button data-c="yes" class="text-[12.5px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-4 py-2 rounded-md transition">OK</button></div></div>';
         wrap.querySelector('p').textContent = String(message || '');
         const box = wrap.querySelector('textarea');
+        box.setAttribute('aria-label', String(message || 'Your answer').slice(0, 200));
         box.value = value || '';
         const done = (v) => { document.removeEventListener('keydown', key, true); wrap.remove(); resolve(v); };
         const key = (e) => { if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); done(null); } else if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); done(box.value); } };

@@ -109,7 +109,7 @@ if(document.body.dataset.ppage) (async function(){
     let modal = document.getElementById('pModal');
     if(!modal){
         document.body.insertAdjacentHTML('beforeend', '<div id="pModal" class="hidden fixed inset-0 bg-black/40 z-50 items-center justify-center p-4"><div class="bg-white rounded-xl w-full max-w-lg p-6 shadow-xl max-h-[90vh] overflow-y-auto">'
-          + '<div class="flex items-center justify-between mb-3"><h3 id="pModalTitle" class="font-bold text-slate-900"></h3><button data-pclose class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button></div><div id="pModalBody"></div></div></div>');
+          + '<div class="flex items-center justify-between mb-3"><h3 id="pModalTitle" class="font-bold text-slate-900"></h3><button data-pclose aria-label="Close" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button></div><div id="pModalBody"></div></div></div>');
         modal = document.getElementById('pModal');
         modal.addEventListener('click', (e) => { if(e.target.closest('[data-pclose]')) closeModal(modal); });
     }
@@ -228,7 +228,7 @@ if(document.body.dataset.ppage) (async function(){
         const openForm = (id) => {
             const j = id ? allPostings()[id] : window.ICPostingForm.blank(PROGRAM_COURSE[me.program]);
             showModal(id ? 'Edit posting' : 'New posting', window.ICPostingForm.html(j)
-              + '<div class="flex justify-end gap-2.5 mt-2"><button data-pclose class="text-[12.5px] font-medium text-slate-500 px-3.5 py-2">Cancel</button><button data-post="save" data-id="' + esc(id || '') + '" class="text-[12.5px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-4 py-2 rounded-md">' + (id ? 'Save' : 'Post') + '</button></div>');
+              + '<div class="flex justify-end gap-2.5 mt-2"><button data-pclose aria-label="Close" class="text-[12.5px] font-medium text-slate-500 px-3.5 py-2">Cancel</button><button data-post="save" data-id="' + esc(id || '') + '" class="text-[12.5px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-4 py-2 rounded-md">' + (id ? 'Save' : 'Post') + '</button></div>');
         };
         document.addEventListener('click', async (e) => {
             const b = e.target.closest('[data-post]'); if(!b) return;

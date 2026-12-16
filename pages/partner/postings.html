@@ -18,7 +18,7 @@
 
 <div class="flex min-h-screen">
 
-    <button id="mobileToggle" class="lg:hidden fixed top-3 left-3 z-50 bg-slate-900 text-white w-9 h-9 rounded-md flex items-center justify-center shadow-lg">
+    <button id="mobileToggle" aria-label="Open menu" class="lg:hidden fixed top-3 left-3 z-50 bg-slate-900 text-white w-9 h-9 rounded-md flex items-center justify-center shadow-lg">
         <i class="fa-solid fa-bars"></i>
     </button>
 
@@ -32,10 +32,10 @@
                 <a href="overview.html" class="block text-white font-bold text-[15px] leading-tight" aria-label="InternConnect overview">InternConnect</a>
                 <div class="text-[10.5px] text-slate-400 tracking-wide">AI-Powered Internship Monitoring Platform</div>
             </div>
-            <button id="collapseBtn" class="hidden lg:flex ml-auto w-8 h-8 rounded-md items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0">
+            <button id="collapseBtn" aria-label="Collapse or expand menu" class="hidden lg:flex ml-auto w-8 h-8 rounded-md items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0">
                 <i class="fa-solid fa-angles-left transition-transform"></i>
             </button>
-            <button id="mobileCloseBtn" class="lg:hidden ml-auto w-8 h-8 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0">
+            <button id="mobileCloseBtn" aria-label="Close menu" class="lg:hidden ml-auto w-8 h-8 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
@@ -82,7 +82,7 @@
             </div>
             <div class="flex items-center gap-2">
                 <div class="relative">
-                    <button id="notifBtn" class="relative w-9 h-9 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-100 transition">
+                    <button id="notifBtn" aria-label="Notifications" class="relative w-9 h-9 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-100 transition">
                         <i class="fa-regular fa-bell"></i>
                         <span id="pNotifDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
                     </button>
@@ -114,7 +114,7 @@
 <div id="toastContainer"></div>
 <script src="../../assets/js/core/date.js"></script>
 <script src="../../assets/js/core/text.js"></script>
-<script src="../../assets/js/core/dialogs.js"></script>
+<script src="../../assets/js/core/dialogs.js?v=20261217-a11y"></script>
 <script src="../../assets/js/core/discard-guard.js"></script>
 <script src="../../assets/js/core/navigation.js?v=20261129-noadmin"></script>
 <script src="../../assets/js/core/ui.js?v=20261202-toast"></script>
@@ -132,11 +132,11 @@
 <script src="../../assets/js/core/postings-api.js?v=20261210-deletion"></script>
 <script src="../../assets/js/core/shared-letters.js?v=20261202-approval"></script>
 <script src="../../assets/js/core/notifications.js?v=20261130-moa"></script>
-<script src="../../assets/js/core/jobs.js?v=20261213-courses"></script>
+<script src="../../assets/js/core/jobs.js?v=20261217-a11y"></script>
 <script src="../../assets/js/core/school.js?v=20261205-school"></script>
 <script src="../../assets/js/core/posting-form.js?v=20261201-managed"></script>
 <script src="../../assets/js/core/ai-matching.js?v=20261210-deploy"></script>
 <script src="../../assets/js/core/resume-codes.js?v=20261203-codes"></script>
-<script src="../../assets/js/partner/portal.js?v=20261216-phone"></script>
+<script src="../../assets/js/partner/portal.js?v=20261217-a11y"></script>
 </body>
 </html>

@@ -32,14 +32,14 @@ function openPartnerModal(company){
     const label = (id, t) => '<label class="text-[12.5px] font-medium text-slate-600 block mb-1" for="' + id + '">' + t + '</label>';
     if(!m){
         document.body.insertAdjacentHTML('beforeend', '<div id="partnerModal" class="hidden fixed inset-0 bg-black/40 z-50 items-center justify-center p-4"><div class="bg-white rounded-xl w-full max-w-md p-6 shadow-xl">'
-          + '<div class="flex items-center justify-between mb-1"><h3 id="pmTitle" class="font-bold text-slate-900">Add partner</h3><button data-pm="close" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button></div>'
+          + '<div class="flex items-center justify-between mb-1"><h3 id="pmTitle" class="font-bold text-slate-900">Add partner</h3><button data-pm="close" aria-label="Close" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button></div>'
           + '<p class="text-[12px] text-slate-500 mb-4">For partners that will not use InternConnect. Partners that sign up are added here once you approve them in Requests.</p>'
           + label('pmName', 'Company name') + '<input id="pmName" class="' + field + '" placeholder="ex. Tech Solutions Inc.">'
           + label('pmIndustry', 'Industry') + '<input id="pmIndustry" class="' + field + '" placeholder="ex. Software Development">'
           + label('pmHr', 'HR / supervisor contact') + '<input id="pmHr" class="' + field + '" placeholder="ex. Ms. Ana Reyes · ana@company.com">'
           + label('pmMoa', 'MOA valid until') + '<input id="pmMoa" type="date" class="' + field + '">'
           + '<p id="pmMoaNote" class="text-[11px] text-slate-400">Keep the signed MOA scan in the vault\'s Agreements folder. Renew by changing the date after the new MOA is signed.</p>'
-          + '<div class="flex justify-end gap-2.5 mt-5"><button data-pm="close" class="text-[12.5px] font-medium text-slate-500 hover:text-slate-700 px-3.5 py-2">Cancel</button><button data-pm="save" class="text-[12.5px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-4 py-2 rounded-md">Save</button></div></div></div>');
+          + '<div class="flex justify-end gap-2.5 mt-5"><button data-pm="close" aria-label="Close" class="text-[12.5px] font-medium text-slate-500 hover:text-slate-700 px-3.5 py-2">Cancel</button><button data-pm="save" class="text-[12.5px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-4 py-2 rounded-md">Save</button></div></div></div>');
         m = document.getElementById('partnerModal');
         m.addEventListener('click', async (e) => {
             const b = e.target.closest('[data-pm]'); if(!b) return;

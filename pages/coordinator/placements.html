@@ -19,7 +19,7 @@
 <div class="flex min-h-screen">
 
     <!-- Mobile Burger Button -->
-    <button id="mobileToggle" class="lg:hidden fixed top-3 left-3 z-50 bg-slate-900 text-white w-9 h-9 rounded-md flex items-center justify-center shadow-lg">
+    <button id="mobileToggle" aria-label="Open menu" class="lg:hidden fixed top-3 left-3 z-50 bg-slate-900 text-white w-9 h-9 rounded-md flex items-center justify-center shadow-lg">
         <i class="fa-solid fa-bars"></i>
     </button>
 
@@ -35,10 +35,10 @@
                 <a href="overview.html" class="block text-white font-bold text-[15px] leading-tight" aria-label="InternConnect overview">InternConnect</a>
                 <div class="text-[10.5px] text-slate-400 tracking-wide">AI-Powered Internship Monitoring Platform</div>
             </div>
-            <button id="collapseBtn" class="hidden lg:flex ml-auto w-8 h-8 rounded-md items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0">
+            <button id="collapseBtn" aria-label="Collapse or expand menu" class="hidden lg:flex ml-auto w-8 h-8 rounded-md items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0">
                 <i class="fa-solid fa-angles-left transition-transform"></i>
             </button>
-            <button id="mobileCloseBtn" class="lg:hidden ml-auto w-8 h-8 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0">
+            <button id="mobileCloseBtn" aria-label="Close menu" class="lg:hidden ml-auto w-8 h-8 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
@@ -121,7 +121,7 @@
 
                 <!-- Notifications -->
                 <div class="relative">
-                    <button id="notifBtn" class="relative w-9 h-9 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-100 transition">
+                    <button id="notifBtn" aria-label="Notifications" class="relative w-9 h-9 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-100 transition">
                         <i class="fa-regular fa-bell"></i>
                         <span class="notification-dot hidden absolute top-1 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white"></span>
                     </button>
@@ -188,7 +188,7 @@
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3 flex flex-wrap gap-2.5 items-center">
           <div class="relative flex-1 min-w-[220px]">
             <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[12px]"></i>
-            <input id="placementSearch" type="text" placeholder="Search student or company" class="w-full border border-slate-200 rounded-md pl-8 pr-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
+            <input id="placementSearch" aria-label="Search student or company" type="text" placeholder="Search student or company" class="w-full border border-slate-200 rounded-md pl-8 pr-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400">
           </div>
           <span class="text-[11.5px] text-slate-500"><i class="fa-solid fa-circle-info mr-1 text-sky-600"></i>A step moves forward only when its signed scan is in the vault.</span>
         </div>
@@ -227,7 +227,7 @@
   <div class="bg-white rounded-xl w-full max-w-sm p-6 shadow-xl">
     <div class="flex items-center justify-between mb-1">
       <h3 class="font-bold text-slate-900">Record application</h3>
-      <button id="applyCloseBtn" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      <button id="applyCloseBtn" aria-label="Close" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <p id="applyName" class="text-[12.5px] text-slate-500 mb-4"></p>
     <label for="applyCompany" class="text-[12.5px] font-medium text-slate-600 block mb-1">Partner company</label>
@@ -243,7 +243,7 @@
 <!-- Toast Container -->
 <div id="toastContainer"></div>
 
-<script src="../../assets/js/core/dialogs.js"></script>
+<script src="../../assets/js/core/dialogs.js?v=20261217-a11y"></script>
 <script src="../../assets/js/core/discard-guard.js"></script>
 <script src="../../assets/js/core/navigation.js?v=20261129-noadmin"></script>
 <script src="../../assets/js/core/ui.js?v=20261202-toast"></script>
@@ -259,7 +259,7 @@
 <script src="../../assets/js/core/calendar.js?v=20261030-fast-picker"></script>
 <script src="../../assets/js/core/shell.js?v=20261216-profile"></script>
 <script src="../../assets/js/script.js"></script><script src="../../assets/js/core/date.js"></script>
-<script src="../../assets/js/core/jobs.js?v=20261209-stage2"></script>
+<script src="../../assets/js/core/jobs.js?v=20261217-a11y"></script>
 <script src="../../assets/js/core/school.js?v=20261205-school"></script>
 <script src="../../assets/js/export-logo-transparent.js"></script><script src="../../assets/js/export-logo-layout.js"></script><script src="../../assets/js/core/export-layout.js"></script>
 <script src="../../assets/js/core/postings-api.js?v=20261210-deletion"></script>
@@ -267,7 +267,7 @@
 <script src="../../assets/js/core/notifications.js?v=20261130-moa"></script>
 <script src="../../assets/js/coordinator/database.js?v=20261210-alumni"></script>
 <script src="../../assets/js/coordinator/common.js"></script>
-<script src="../../assets/js/core/schedule-ui.js"></script>
+<script src="../../assets/js/core/schedule-ui.js?v=20261217-a11y"></script>
 <script src="../../assets/js/core/resume-codes.js?v=20261203-codes"></script>
 <script src="../../assets/js/coordinator/placements.js?v=20261202-toast"></script>
 </body>

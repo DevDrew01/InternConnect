@@ -66,8 +66,8 @@ function initStudentInternshipOverview(me, mine, myTasks, mySub, renderNotifs){
         if(p.databaseRecord && (p.missing || []).length) body += '<p class="text-[12px] text-slate-500 mt-2">Still needed: ' + esc(p.missing.join(', ')) + '.</p>';
         if(p.status === 'Not placed' && !partnerNames().length) body += '<p class="text-[12px] text-slate-500 mt-3">No partner companies are linked to your batch yet. Your coordinator has to approve one first.</p>';
         else if(p.status === 'Not placed') body += '<div class="grid sm:grid-cols-[1fr_1fr_auto] gap-2 mt-3">'
-            + '<select id="stApplyCompany" class="' + field + '">' + partnerNames().map(c => '<option>' + esc(c) + '</option>').join('') + '</select>'
-            + '<input id="stApplyPosition" placeholder="Position (e.g. Web Developer Intern)" class="' + field + '">'
+            + '<select id="stApplyCompany" aria-label="Company" class="' + field + '">' + partnerNames().map(c => '<option>' + esc(c) + '</option>').join('') + '</select>'
+            + '<input id="stApplyPosition" aria-label="Position" placeholder="Position (e.g. Web Developer Intern)" class="' + field + '">'
             + '<button id="stApplyBtn" class="text-[12.5px] font-semibold text-white bg-sky-600 hover:bg-sky-700 px-4 py-2 rounded-md">Record application</button></div>'
             + '<p class="text-[11px] text-slate-400 mt-1.5">One active application at a time. Your coordinator can also record it for you.</p>';
         if(p.status === 'Applied' && p.source === 'student') body += '<button id="stCancelApply" class="mt-3 text-[12px] font-semibold text-red-600 hover:text-red-700">Cancel application</button>';

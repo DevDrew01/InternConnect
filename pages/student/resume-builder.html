@@ -14,7 +14,7 @@
 </head>
   <body class="bg-slate-100 text-slate-800" data-role="student" data-page="resume">
     <div class="flex min-h-screen">
-      <button id="mobileToggle" class="lg:hidden fixed top-3 left-3 z-50 bg-slate-900 text-white w-9 h-9 rounded-md flex items-center justify-center shadow-lg"><i class="fa-solid fa-bars"></i></button>
+      <button id="mobileToggle" aria-label="Open menu" class="lg:hidden fixed top-3 left-3 z-50 bg-slate-900 text-white w-9 h-9 rounded-md flex items-center justify-center shadow-lg"><i class="fa-solid fa-bars"></i></button>
       <aside class="fixed lg:sticky top-0 left-0 h-screen w-64 flex-shrink-0 bg-slate-900 text-slate-300 flex flex-col z-40 -translate-x-full lg:translate-x-0 transition-transform duration-200" id="sidebar">
         <div class="brand-row flex items-center gap-2.5 px-5 py-5 border-b border-white/10">
           <a href="overview.html" class="w-9 h-9 flex items-center justify-center text-sky-600 flex-shrink-0" aria-label="InternConnect overview">
@@ -25,7 +25,7 @@
             <div class="text-[10.5px] text-slate-400 tracking-wide truncate">Student &amp; Alumni Portal</div>
           </div>
           <button id="collapseBtn" type="button" class="hidden lg:flex ml-auto w-8 h-8 rounded-md items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0" aria-label="Collapse sidebar" title="Collapse sidebar"><i class="fa-solid fa-angles-left"></i></button>
-          <button class="lg:hidden ml-auto w-8 h-8 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0" id="mobileCloseBtn">
+          <button class="lg:hidden ml-auto w-8 h-8 rounded-md flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition flex-shrink-0" id="mobileCloseBtn" aria-label="Close menu">
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
@@ -73,7 +73,7 @@
               <span class="hidden items-center gap-1 text-[10px] font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-2 py-1 rounded-full cursor-pointer whitespace-nowrap" id="alumniPendingBadge" title="Waiting for coordinator approval"><i class="fa-solid fa-clock"></i> Pending</span>
             </div>
             <div class="relative">
-              <button class="relative w-9 h-9 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-100 transition" id="notifBtn">
+              <button class="relative w-9 h-9 rounded-md flex items-center justify-center text-slate-500 hover:bg-slate-100 transition" id="notifBtn" aria-label="Notifications">
                 <i class="fa-regular fa-bell"></i>
                 <span class="notification-dot hidden absolute top-1 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white"></span>
               </button>
@@ -212,7 +212,7 @@
                 </div>
                 <div class="hidden items-center justify-between border border-slate-200 rounded-md px-3 py-2.5" id="uploadedPdfRow">
                   <div class="flex items-center gap-2.5 text-[12.5px] text-slate-700"><i class="fa-solid fa-file-pdf text-red-500"></i><span>Alex_Santos_Resume.pdf</span><span class="text-[10.5px] text-slate-400">(not editable)</span></div>
-                  <button class="text-slate-400 hover:text-red-500"><i class="fa-solid fa-trash text-[12px]"></i></button>
+                  <button class="text-slate-400 hover:text-red-500" aria-label="Remove uploaded PDF"><i class="fa-solid fa-trash text-[12px]"></i></button>
                 </div>
                 <div class="grid sm:grid-cols-2 gap-3">
                   <div>
@@ -275,7 +275,7 @@
                   <label class="text-[13px] font-semibold text-slate-700 block mb-1">Soft Skills</label>
                   <div class="flex flex-wrap gap-1.5 border border-slate-300 rounded-md p-2 focus-within:ring-2 focus-within:ring-sky-400" id="softTagBox">
                     <span class="tag-chip soft">Communication <button type="button" data-remove-chip aria-label="Remove skill"><i class="fa-solid fa-xmark"></i></button></span>
-                    <input class="flex-1 min-w-[220px] text-[12.5px] outline-none px-1 py-1" id="softTagInput" placeholder="Type a skill, press Enter" type="text"/>
+                    <input class="flex-1 min-w-[220px] text-[12.5px] outline-none px-1 py-1" id="softTagInput" aria-label="Add a soft skill" placeholder="Type a skill, press Enter" type="text"/>
                   </div>
                   <p class="text-[10.5px] text-slate-400 mt-1">Optional. Add as many relevant soft skills as needed.</p>
                   <div class="flex items-center gap-2 mt-2"><span class="text-[10.5px] text-slate-400">Quick add</span><select class="skill-picker w-auto max-w-[190px]" data-example-for="softTagInput" aria-label="Choose a soft skill">
@@ -288,7 +288,7 @@
                     <span class="tag-chip">Python <button type="button" data-remove-chip aria-label="Remove skill"><i class="fa-solid fa-xmark"></i></button></span>
                     <span class="tag-chip">SQL <button type="button" data-remove-chip aria-label="Remove skill"><i class="fa-solid fa-xmark"></i></button></span>
                     <span class="tag-chip">Canva <button type="button" data-remove-chip aria-label="Remove skill"><i class="fa-solid fa-xmark"></i></button></span>
-                    <input class="flex-1 min-w-[220px] text-[12.5px] outline-none px-1 py-1" id="techTagInput" placeholder="Type a skill, press Enter" type="text"/>
+                    <input class="flex-1 min-w-[220px] text-[12.5px] outline-none px-1 py-1" id="techTagInput" aria-label="Add a technical skill" placeholder="Type a skill, press Enter" type="text"/>
                   </div>
                   <p class="text-[10.5px] text-slate-400 mt-1">Min 1 required, Max 15 tags. Any field counts, not just technical.</p>
                   <div class="flex items-center gap-2 mt-2"><span class="text-[10.5px] text-slate-400">Quick add</span><select class="skill-picker w-auto max-w-[190px]" data-example-for="techTagInput" aria-label="Choose a technical skill">
@@ -306,11 +306,11 @@
                   <div class="space-y-3" id="thesisFields">
                     <div>
                       <label class="text-[11.5px] font-medium text-slate-500 block mb-1">Project Title <span class="text-slate-400 font-normal">(Max 80 chars)</span></label>
-                      <input class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400" id="ed-thesisTitle" maxlength="80" placeholder="e.g., Community Tourism Mobile App" type="text"/>
+                      <input class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400" id="ed-thesisTitle" aria-label="Thesis or capstone title" maxlength="80" placeholder="e.g., Community Tourism Mobile App" type="text"/>
                     </div>
                     <div>
                       <label class="text-[11.5px] font-medium text-slate-500 block mb-1">Role/Contribution <span class="text-slate-400 font-normal">(Max 200 chars)</span></label>
-                      <textarea class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400" id="ed-thesisRole" maxlength="200" placeholder="e.g., 'Responsible for developing the ML-based matching engine...'" rows="2"></textarea><div class="resume-date-range grid grid-cols-2 gap-3 mt-2"><div><label for="ed-projectStart" class="text-[12px] font-medium text-slate-600 block mb-1">Project start</label><input type="month" id="ed-projectStart" class="resume-month-input w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400" title="Click to choose a month and year"></div><div><label for="ed-projectEnd" class="text-[12px] font-medium text-slate-600 block mb-1">Project end</label><input type="month" id="ed-projectEnd" class="resume-month-input w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400" title="Click to choose a month and year"></div></div>
+                      <textarea class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400" id="ed-thesisRole" aria-label="Your role in the thesis or capstone" maxlength="200" placeholder="e.g., 'Responsible for developing the ML-based matching engine...'" rows="2"></textarea><div class="resume-date-range grid grid-cols-2 gap-3 mt-2"><div><label for="ed-projectStart" class="text-[12px] font-medium text-slate-600 block mb-1">Project start</label><input type="month" id="ed-projectStart" class="resume-month-input w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400" title="Click to choose a month and year"></div><div><label for="ed-projectEnd" class="text-[12px] font-medium text-slate-600 block mb-1">Project end</label><input type="month" id="ed-projectEnd" class="resume-month-input w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400" title="Click to choose a month and year"></div></div>
                     </div>
                   </div>
                   <p class="text-[10.5px] text-slate-400 mt-2">Not every course has a thesis — turn this off if it doesn't apply to you.</p>
@@ -325,9 +325,9 @@
                   </div>
                   <div class="space-y-2.5" id="certRows">
                     <div class="grid sm:grid-cols-[1fr_1fr_100px] gap-2">
-                      <input class="border border-slate-300 rounded-md px-3 py-2 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-sky-400" maxlength="60" placeholder="Certification Name" type="text" value="Google IT Support Certificate"/>
-                      <input class="border border-slate-300 rounded-md px-3 py-2 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-sky-400" maxlength="60" placeholder="Issuing Organization" type="text" value="Coursera / Google"/>
-                      <select class="border border-slate-300 rounded-md px-2 py-2 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-sky-400">
+                      <input class="border border-slate-300 rounded-md px-3 py-2 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-sky-400" maxlength="60" aria-label="Certification name" placeholder="Certification Name" type="text" value="Google IT Support Certificate"/>
+                      <input class="border border-slate-300 rounded-md px-3 py-2 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-sky-400" maxlength="60" aria-label="Issuing organization" placeholder="Issuing Organization" type="text" value="Coursera / Google"/>
+                      <select aria-label="Year" class="border border-slate-300 rounded-md px-2 py-2 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-sky-400">
                         <option>2026</option><option>2025</option><option>2024</option><option>2023</option>
                       </select>
                     </div>
@@ -337,11 +337,11 @@
                 </div>
                 <div>
                   <label class="text-[13px] font-semibold text-slate-700 block mb-1">Volunteer Work <span class="text-slate-400 font-normal">(one per line)</span></label>
-                  <textarea class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400" id="ed-volunteer" placeholder="e.g., Outreach Volunteer, ACS Community Drive — 2025" rows="2"></textarea>
+                  <textarea class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400" id="ed-volunteer" aria-label="Volunteer work" placeholder="e.g., Outreach Volunteer, ACS Community Drive — 2025" rows="2"></textarea>
                 </div>
                 <div>
                   <label class="text-[13px] font-semibold text-slate-700 block mb-1">Honors and Awards <span class="text-slate-400 font-normal">(one per line)</span></label>
-                  <textarea class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400" id="ed-awards" placeholder="e.g., Dean's Lister, 2nd Semester 2025" rows="2"></textarea>
+                  <textarea class="w-full border border-slate-300 rounded-md px-3 py-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-sky-400" id="ed-awards" aria-label="Awards" placeholder="e.g., Dean's Lister, 2nd Semester 2025" rows="2"></textarea>
                 </div>
                 <!-- Custom sections (always self-declared) -->
                 <div>
@@ -352,7 +352,7 @@
                     <label class="flex items-center gap-1.5"><input class="w-3.5 h-3.5 rounded border-slate-300 text-sky-600" type="checkbox"/> Bisaya/Cebuano</label>
                     <label class="flex items-center gap-1.5"><input class="w-3.5 h-3.5 rounded border-slate-300 text-sky-600" type="checkbox"/> Ilocano</label>
                     <label class="flex items-center gap-1.5"><input class="w-3.5 h-3.5 rounded border-slate-300 text-sky-600" type="checkbox"/> Others:</label>
-                    <input class="border border-slate-300 rounded-md px-2 py-1 text-[12.5px] w-28 focus:outline-none focus:ring-2 focus:ring-sky-400" placeholder="specify" type="text"/>
+                    <input class="border border-slate-300 rounded-md px-2 py-1 text-[12.5px] w-28 focus:outline-none focus:ring-2 focus:ring-sky-400" aria-label="Other language" placeholder="specify" type="text"/>
                   </div>
                 </div>
                 <div class="space-y-3" id="customSections"></div>
@@ -385,7 +385,7 @@
 
     <div id="toastContainer"></div>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
-<script src="../../assets/js/core/dialogs.js"></script>
+<script src="../../assets/js/core/dialogs.js?v=20261217-a11y"></script>
 <script src="../../assets/js/core/discard-guard.js"></script>
 <script src="../../assets/js/core/navigation.js?v=20261129-noadmin"></script>
 <script src="../../assets/js/core/ui.js?v=20261202-toast"></script>
@@ -401,7 +401,7 @@
 <script src="../../assets/js/core/calendar.js?v=20261030-fast-picker"></script>
 <script src="../../assets/js/core/shell.js?v=20261216-profile"></script>
 <script src="../../assets/js/script.js"></script><script src="../../assets/js/core/date.js"></script>
-<script src="../../assets/js/core/jobs.js?v=20261213-courses"></script>
+<script src="../../assets/js/core/jobs.js?v=20261217-a11y"></script>
 <script src="../../assets/js/core/school.js?v=20261205-school"></script>
     <script src="../../assets/js/export-logo-transparent.js"></script><script src="../../assets/js/export-logo-layout.js"></script><script src="../../assets/js/core/export-layout.js"></script>
 <script src="../../assets/js/student/runtime.js?v=20261205-school"></script>
@@ -409,8 +409,8 @@
 <script src="../../assets/js/student/task-records.js?v=20261205-choose"></script>
 <script src="../../assets/js/student/resume-display.js?v=20261205-choose"></script>
 <script src="../../assets/js/student/document-viewer.js?v=20261030"></script>
-<script src="../../assets/js/student/internship-overview.js?v=20261215-topmatch"></script>
-<script src="../../assets/js/student/day-log.js?v=20261126-profile"></script>
+<script src="../../assets/js/student/internship-overview.js?v=20261217-a11y"></script>
+<script src="../../assets/js/student/day-log.js?v=20261217-a11y"></script>
 <script src="../../assets/js/student/notifications.js?v=20261130-bullets"></script>
 <script src="../../assets/js/student/account.js?v=20261210-alumni"></script>
 <script src="../../assets/js/core/postings-api.js?v=20261210-deletion"></script>
@@ -423,6 +423,6 @@
 <script src="../../assets/js/student/export.js?v=20261213-courses"></script>
 <script src="../../assets/js/student/resume-work.js?v=20261030-aligned-skills"></script>
 <script src="../../assets/js/core/resume-codes.js?v=20261203-codes"></script>
-<script src="../../assets/js/student/resume.js?v=20261213-courses"></script>
+<script src="../../assets/js/student/resume.js?v=20261217-a11y"></script>
   </body>
 </html>

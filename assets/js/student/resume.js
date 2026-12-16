@@ -127,7 +127,7 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
         if(existing.length >= max){ input.value=''; return toast('Maximum of ' + max + ' tags reached.','warn'); }
         if(existing.includes(input.value.trim().toLowerCase())){ input.value=''; return toast('That skill is already added.','info'); }
         const chip=document.createElement('span'); chip.className='tag-chip '+(chipClass||'');
-        chip.innerHTML = input.value.trim().replace(/</g,'&lt;').replace(/>/g,'&gt;') + ' <button type="button"><i class="fa-solid fa-xmark"></i></button>';
+        chip.innerHTML = input.value.trim().replace(/</g,'&lt;').replace(/>/g,'&gt;') + ' <button type="button" aria-label="Remove skill"><i class="fa-solid fa-xmark"></i></button>';
         chip.querySelector('button').addEventListener('click',()=>chip.remove());
         input.parentElement.insertBefore(chip,input); input.value='';
       }
@@ -171,13 +171,13 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
       const rows=document.getElementById('certRows'); if(!rows) return;
       if(rows.children.length>=5) return toast('Maximum of 5 certification entries reached.','warn');
       const row=document.createElement('div'); row.className='grid sm:grid-cols-[1fr_1fr_100px] gap-2';
-      row.innerHTML='<input type="text" maxlength="60" placeholder="Certification Name" class="border border-slate-300 rounded-md px-3 py-2 text-[12.5px]"><input type="text" maxlength="60" placeholder="Issuing Organization" class="border border-slate-300 rounded-md px-3 py-2 text-[12.5px]"><select class="border border-slate-300 rounded-md px-2 py-2 text-[12.5px]"><option>2026</option><option>2025</option><option>2024</option><option>2023</option></select>';
+      row.innerHTML='<input type="text" maxlength="60" aria-label="Certification name" placeholder="Certification Name" class="border border-slate-300 rounded-md px-3 py-2 text-[12.5px]"><input type="text" maxlength="60" aria-label="Issuing organization" placeholder="Issuing Organization" class="border border-slate-300 rounded-md px-3 py-2 text-[12.5px]"><select aria-label="Year" class="border border-slate-300 rounded-md px-2 py-2 text-[12.5px]"><option>2026</option><option>2025</option><option>2024</option><option>2023</option></select>';
       rows.appendChild(row);
     });
     document.getElementById('addCustomSectionBtn')?.addEventListener('click',()=>{
       const wrap=document.getElementById('customSections'); if(!wrap)return;
       const card=document.createElement('div'); card.className='border border-slate-200 rounded-lg p-4 custom-section-edit';
-      card.innerHTML='<div class="flex items-center justify-between mb-2.5"><input type="text" placeholder="Section title (e.g., Seminars Attended)" class="custom-title flex-1 border-b border-slate-300 focus:outline-none text-[13px] font-semibold text-slate-700 py-1 mr-3"><span class="text-[10px] font-medium text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">Self-Declared</span></div><textarea rows="2" placeholder="What would you like to add here? One item per line." class="custom-text w-full border border-slate-300 rounded-md px-3 py-2 text-[13px]"></textarea><button type="button" class="remove-section-btn text-[11px] text-red-500 mt-2"><i class="fa-solid fa-trash mr-1"></i>Remove section</button>';
+      card.innerHTML='<div class="flex items-center justify-between mb-2.5"><input type="text" aria-label="Section title" placeholder="Section title (e.g., Seminars Attended)" class="custom-title flex-1 border-b border-slate-300 focus:outline-none text-[13px] font-semibold text-slate-700 py-1 mr-3"><span class="text-[10px] font-medium text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">Self-Declared</span></div><textarea rows="2" aria-label="Section items" placeholder="What would you like to add here? One item per line." class="custom-text w-full border border-slate-300 rounded-md px-3 py-2 text-[13px]"></textarea><button type="button" class="remove-section-btn text-[11px] text-red-500 mt-2"><i class="fa-solid fa-trash mr-1"></i>Remove section</button>';
       card.querySelector('.remove-section-btn').addEventListener('click',()=>{card.remove();renderResumePreview();});
       wrap.appendChild(card);
     });
@@ -215,7 +215,7 @@ function initStudentResume({getJSON, setJSON, session, toast, exportStudentPdf})
     function setChips(box, inputId, list, cls){
       document.querySelectorAll('#' + box + ' .tag-chip').forEach(c => c.remove());
       const input = $r(inputId); if(!input) return;
-      list.forEach(t => { const chip = document.createElement('span'); chip.className = 'tag-chip ' + cls; chip.innerHTML = escR(t) + ' <button type="button"><i class="fa-solid fa-xmark"></i></button>'; chip.querySelector('button').addEventListener('click', () => chip.remove()); input.parentElement.insertBefore(chip, input); });
+      list.forEach(t => { const chip = document.createElement('span'); chip.className = 'tag-chip ' + cls; chip.innerHTML = escR(t) + ' <button type="button" aria-label="Remove skill"><i class="fa-solid fa-xmark"></i></button>'; chip.querySelector('button').addEventListener('click', () => chip.remove()); input.parentElement.insertBefore(chip, input); });
     }
     function applyResume(d){
       Object.entries(d.fields || {}).forEach(([id, v]) => { if($r(id)) $r(id).value = v; });
