@@ -50,6 +50,7 @@ Open http://127.0.0.1:5500/pages/auth/login.html
 - Sign-up codes show up in the server window, not in your email.
 - If match scores say unavailable, check that the model downloaded.
 - Optional grammar fixes for resume lines (~3 GB download, needs ~7 GB RAM): run `download_model.py --resume-model`, then set `$env:IC_RESUME_MODEL = '1'` before starting.
+- To try time in on a phone, see [Testing on a phone](scripts/LOCAL_STARTUP.md#testing-on-a-phone-camera-and-location).
 
 ## Docs
 

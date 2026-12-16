@@ -55,3 +55,19 @@ viewport tag). It allows scripts only from this site and the pinned jsPDF files,
 so inline `<script>` blocks and `onclick="..."` attributes do not run. When a
 page needs a new CDN file, add it with an `integrity` hash and add its exact URL
 to the policy in every page; `tests/js/pages.test.js` checks both.
+
+## Testing on a phone (camera and location)
+
+Phones allow the camera and location only on HTTPS pages, so time in cannot be tried at
+http://127.0.0.1:5500. With the servers running (`.\start-local.cmd`), run:
+
+    ai-service\.venv\Scripts\python.exe scripts\phone_preview.py
+
+and open the address it prints on a phone on the same Wi-Fi. It serves `pages/` and
+`assets/` over HTTPS and passes `/app-api/` and `/ai-api/` to the two services, the same
+layout as `deploy/nginx-internconnect.conf`. The certificate is made on this PC
+(`.local\phone-preview\`), so the phone warns once that the connection is not private:
+choose Advanced, then continue. The first time, Windows asks whether Python may use the
+network: allow it on private networks only (the Wi-Fi must be set to Private). Anyone on
+the same Wi-Fi can reach the address while it runs, so stop it with Ctrl+C when done.
+Development only, never on a real server.
