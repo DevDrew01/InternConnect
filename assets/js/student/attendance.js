@@ -226,7 +226,7 @@ function initStudentAttendanceRecords(me, mine){
         showFlex('timeOutConfirmation', today.out != null);
         const where = document.getElementById('timeInStamp')?.parentElement;
         if(where) where.innerHTML = '📍 ' + esc(siteFor(p).place) + (today.dist != null ? ' · ' + today.dist + ' m from site' : '') + ' · <span id="timeInStamp">' + fmtClock(today.in) + '</span>';
-        if(today.photoIn){ const img = document.getElementById('timeInPhoto'); if(img) img.src = today.photoIn; showFlex('timeInPhotoPreview', true); }
+        if(today.photoIn){ showClockPhoto(document.getElementById('timeInPhoto'), today.photoIn); showFlex('timeInPhotoPreview', true); }
         if(today.out != null){ set2('timeOutStamp', fmtClock(today.out)); set2('hoursTotal', today.hours); }
     };
     const set2 = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
@@ -252,7 +252,7 @@ function initStudentAttendanceRecords(me, mine){
         body.innerHTML = recs.map(r => {
             const off = r.status === 'Absent' || r.status === 'Holiday';
             return '<tr class="cursor-pointer hover:bg-slate-50" data-date="' + r.date + '"><td class="px-5 py-3 text-slate-700 whitespace-nowrap">' + formatDate(r.date) + '</td>'
-                + '<td class="px-5 py-3">' + (off ? '<span class="text-slate-300">—</span>' : '<img src="' + clockPhoto(p, r, 'in') + '" alt="Clock-in photo" class="w-7 h-9 rounded object-cover border border-slate-200">') + '</td>'
+                + '<td class="px-5 py-3">' + (off ? '<span class="text-slate-300">—</span>' : '<img ' + clockPhotoAttrs(p, r, 'in') + ' alt="Clock-in photo" class="w-7 h-9 rounded object-cover border border-slate-200">') + '</td>'
                 + '<td class="px-5 py-3 whitespace-nowrap text-slate-600">' + (off ? '—' : fmtClock(r.timeIn)) + '</td><td class="px-5 py-3 whitespace-nowrap text-slate-600">' + (off ? '—' : fmtClock(r.timeOut)) + '</td>'
                 + '<td class="px-5 py-3 text-[11.5px] text-slate-500">' + (r.status === 'Holiday' ? esc(r.place) : off ? '—' : esc(r.place) + (r.dist != null ? '<div class="text-[10.5px] ' + (r.dist > (r.radius || GEOFENCE_M) ? 'text-red-500' : 'text-slate-400') + '">' + r.dist + ' m from site</div>' : '')) + '</td>'
                 + '<td class="px-5 py-3 font-medium whitespace-nowrap ' + (r.review === 'rejected' ? 'text-slate-400 line-through' : 'text-slate-700') + '">' + (r.status === 'Holiday' ? '—' : r.hours + ' hrs') + '</td>'

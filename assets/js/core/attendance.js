@@ -143,10 +143,51 @@ const rejectedHours = (p) => internAttendance(p).filter(r => r.review === 'rejec
 const pendingFlags = (p) => internAttendance(p).filter(r => r.status === 'Flagged' && !r.review).length;
 const pendingExcuses = (p) => internAttendance(p).filter(r => r.status === 'Absent' && r.note && !r.review).length;
 
+// A database record carries a link to its photo, not the photo (QA M7): the page fetches each photo with the session
+// cookie when it scrolls into view, once per page, and shows it as a blob: address (the page policy allows those).
+const PHOTO_LOADING = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="150"><rect width="120" height="150" fill="#f1f5f9"/><text x="60" y="78" text-anchor="middle" font-family="Arial" font-size="12" fill="#94a3b8">Loading…</text></svg>');
+const PHOTO_MISSING = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="150"><rect width="120" height="150" fill="#f1f5f9"/><text x="60" y="78" text-anchor="middle" font-family="Arial" font-size="12" fill="#64748b">No photo</text></svg>');
+const isPhotoLink = value => typeof value === 'string' && value.startsWith('/api/') && value.includes('/attendance/photo?');
+const clockPhotoLoader = (function(){
+    if(typeof document === 'undefined' || typeof IntersectionObserver === 'undefined') return null;
+    const loaded = new Map();
+    const load = img => {
+        const link = img.getAttribute('data-att-photo');
+        img.removeAttribute('data-att-photo');
+        if(!isPhotoLink(link) || !window.ICAttendancePhoto) { img.src = PHOTO_MISSING; return; }
+        if(!loaded.has(link)) loaded.set(link, window.ICAttendancePhoto(link).catch(error => { loaded.delete(link); throw error; }));
+        loaded.get(link).then(url => { img.src = url; }, () => { img.src = PHOTO_MISSING; });
+    };
+    const seen = new IntersectionObserver(entries => entries.forEach(entry => {
+        if(entry.isIntersecting){ seen.unobserve(entry.target); load(entry.target); }
+    }), {rootMargin: '200px'});
+    const watch = node => {
+        if(node.nodeType !== 1) return;
+        if(node.matches('img[data-att-photo]')) seen.observe(node);
+        node.querySelectorAll('img[data-att-photo]').forEach(img => seen.observe(img));
+    };
+    new MutationObserver(changes => changes.forEach(change => change.addedNodes.forEach(watch))).observe(document.documentElement, {childList: true, subtree: true});
+    if(document.body) watch(document.body);
+    return {watch};
+})();
+// The src (and, for a database record, the photo link) of an <img> for one clock event.
+function clockPhotoAttrs(p, rec, kind){
+    const value = kind === 'out' ? rec.photoOut : rec.photoIn;
+    if(rec.live && isPhotoLink(value)) return 'src="' + PHOTO_LOADING + '" data-att-photo="' + String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"';
+    return 'src="' + clockPhoto(p, rec, kind) + '"';
+}
+// Shows a stored photo (a data URL or a database photo link) in an <img> that is already on the page.
+function showClockPhoto(img, value){
+    if(!img) return;
+    if(isPhotoLink(value)){ img.src = PHOTO_LOADING; img.setAttribute('data-att-photo', value); clockPhotoLoader?.watch(img); }
+    else img.src = value;
+}
+
 // Placeholder for the live camera capture, stamped with the server time and GPS point
 function clockPhoto(p, rec, kind){
-    if(rec.live && (kind === 'out' ? rec.photoOut : rec.photoIn)) return kind === 'out' ? rec.photoOut : rec.photoIn;
-    if(rec.live) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="150"><rect width="120" height="150" fill="#f1f5f9"/><text x="60" y="78" text-anchor="middle" font-family="Arial" font-size="12" fill="#64748b">No photo</text></svg>');
+    const stored = kind === 'out' ? rec.photoOut : rec.photoIn;
+    if(rec.live && stored && !isPhotoLink(stored)) return stored;
+    if(rec.live) return PHOTO_MISSING;
     const rand = seededRandom(p.name + rec.date + kind);
     const bg = Math.floor(rand() * 360), shirt = Math.floor(rand() * 360), skin = 55 + Math.floor(rand() * 20);
     const stamp = formatDate(rec.date) + ' ' + fmtClock(kind === 'in' ? rec.timeIn : rec.timeOut);

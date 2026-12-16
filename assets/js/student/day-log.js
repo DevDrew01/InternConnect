@@ -7,7 +7,7 @@ function initStudentDayLog(mine){
         set('dayLogDate', new Date(date + 'T00:00:00').toLocaleDateString('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'}));
         const box = document.querySelector('#tab-daylog .h-40'), loc = document.querySelector('#tab-daylog .space-y-2 > div:nth-child(4) span:last-child');
         const off = !r || r.status === 'Absent' || r.status === 'Holiday';
-        if(box && !off) box.innerHTML = '<img src="' + clockPhoto(p, r, 'in') + '" alt="Time in photo" class="h-full rounded-md">';
+        if(box && !off) box.innerHTML = '<img ' + clockPhotoAttrs(p, r, 'in') + ' alt="Time in photo" class="h-full rounded-md">';
         set('dlIn', off ? '—' : fmtClock(r.timeIn));
         set('dlOut', off ? '—' : fmtClock(r.timeOut));
         set('dlHours', !r || r.status === 'Holiday' ? '—' : r.hours + ' hrs' + (r.review === 'rejected' ? ' (not counted)' : ''));

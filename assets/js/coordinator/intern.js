@@ -49,7 +49,7 @@ function attendanceCard(p, deployed){
     const list = recs.filter(r => !attFilter || r.status === attFilter);
     const shown = attShowAll ? list : list.slice(0, 10);
     const photo = (r, kind) => '<button data-pf-act="att-photo" data-date="' + r.date + '" data-kind="' + kind + '" class="flex items-center gap-2 group" title="View photo and location">'
-        + '<img src="' + clockPhoto(p, r, kind) + '" alt="' + (kind === 'in' ? 'Clock-in' : 'Clock-out') + ' photo" class="w-7 h-9 rounded object-cover border border-slate-200 group-hover:ring-2 group-hover:ring-sky-300">'
+        + '<img ' + clockPhotoAttrs(p, r, kind) + ' alt="' + (kind === 'in' ? 'Clock-in' : 'Clock-out') + ' photo" class="w-7 h-9 rounded object-cover border border-slate-200 group-hover:ring-2 group-hover:ring-sky-300">'
         + '<span class="text-[12px] text-slate-700">' + fmtClock(kind === 'in' ? r.timeIn : r.timeOut) + '</span></button>';
     const noteHtml = (r) => !r.note ? '' : '<div class="mt-1 text-[10.5px] text-slate-500 max-w-[230px] whitespace-normal leading-snug" title="Intern\'s explanation"><i class="fa-regular fa-comment mr-1 text-sky-500"></i><strong class="text-slate-600">' + esc(r.note.type) + ':</strong> ' + esc(r.note.reason) + '</div>';
     const absentReview = (r) => !r.review ? (r.note ? '<button data-pf-act="att-excuse" data-date="' + r.date + '" class="text-[10.5px] font-semibold text-emerald-700 hover:text-emerald-800">Excuse</button><button data-pf-act="att-keep" data-date="' + r.date + '" class="ml-2 text-[10.5px] font-semibold text-slate-500 hover:text-slate-700">Keep absent</button>' : '')
@@ -95,7 +95,7 @@ function showClockPhoto(p, date, kind){
     const row = (label, value) => '<div class="flex justify-between gap-3 py-1.5 text-[12.5px]"><span class="text-slate-500">' + label + '</span><span class="text-slate-800 text-right">' + value + '</span></div>';
     document.getElementById('attPhotoTitle').textContent = (kind === 'in' ? 'Clock-in' : 'Clock-out') + ' · ' + formatDate(date);
     document.getElementById('attPhotoBody').innerHTML = '<div class="flex gap-4">'
-        + '<img src="' + clockPhoto(p, r, kind) + '" alt="Live camera photo" class="w-32 h-40 rounded-lg object-cover border border-slate-200 flex-shrink-0">'
+        + '<img ' + clockPhotoAttrs(p, r, kind) + ' alt="Live camera photo" class="w-32 h-40 rounded-lg object-cover border border-slate-200 flex-shrink-0">'
         + '<div class="flex-1 min-w-0 divide-y divide-slate-100">'
         + row('Intern', esc(p.name))
         + row('Recorded time', formatDate(date) + ' ' + fmtClock(kind === 'in' ? r.timeIn : r.timeOut))

@@ -9,7 +9,8 @@ import os
 import secrets
 import time
 from datetime import date, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from urllib.parse import urlencode
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, model_validator
 from db import database, retry_transaction
 from student_auth import student
@@ -365,7 +366,12 @@ def records(where,args,scope):
         cursor.execute(QUERY+where+' ORDER BY r.work_date DESC',args)
         result=[]
         for row in cursor.fetchall():
-            item=field_crypto.reveal_keys(unpack(row['payload']),field_crypto.ATTENDANCE_KEYS)
+            # Photos are not sent with the list: a semester of them is tens of megabytes on every page (QA M7).
+            # The list carries a link to each one instead, and the page loads a photo only when it is shown.
+            item=field_crypto.reveal_keys(unpack(row['payload']),field_crypto.LOCATION_KEYS)
+            for key,kind in (('photoIn','in'),('photoOut','out')):
+                if item.get(key):
+                    item[key]=photo_link(scope,row['email'],str(row['work_date']),kind)
             item.update(email=row['email'],name=row['name'],review=row['review'],note=unpack(row['note']) if row['note'] else None)
             item['hours']=credited(item,row['review'])
             if not row['clock_out']:
@@ -376,6 +382,43 @@ def records(where,args,scope):
         if scope=='partner':
             result=[{key:value for key,value in item.items() if key not in NOT_FOR_COMPANIES} for item in result]
         return {'attendance':result}
+
+
+def photo_link(scope,email,day,kind):
+    """The address of one stored photo, for the role that reads the list (none for companies)."""
+    if scope=='student':
+        return '/api/student/attendance/photo?'+urlencode(dict(date=day,kind=kind))
+    if scope=='coordinator':
+        return '/api/coordinator/attendance/photo?'+urlencode(dict(email=email,date=day,kind=kind))
+    return ''
+
+
+def photo_answer(where,args,kind):
+    key='photoIn' if kind=='in' else 'photoOut'
+    with database() as connection:
+        cursor=connection.cursor(dictionary=True)
+        cursor.execute('SELECT r.payload FROM student_attendance r JOIN student_accounts s ON s.id=r.student_id '+where,args)
+        row=cursor.fetchone()
+    photo=field_crypto.reveal(unpack(row['payload']).get(key) or '') if row else ''
+    header,_,data=str(photo).partition(',')
+    if not header.startswith('data:image/') or ';base64' not in header:
+        raise HTTPException(404,'There is no photo for this day.')
+    return Response(base64.b64decode(data),media_type=header[5:].split(';')[0],headers={'Cache-Control':'private, max-age=600'})
+
+
+DAY=Query(alias='date',pattern=r'^\d{4}-\d{2}-\d{2}$')
+KIND=Query(pattern=r'^(in|out)$')
+
+
+@router.get('/api/student/attendance/photo')
+def my_photo(day: str = DAY, kind: str = KIND, account=Depends(student)):
+    return photo_answer('WHERE r.student_id=%s AND r.work_date=%s',(account['id'],day),kind)
+
+
+@router.get('/api/coordinator/attendance/photo')
+def batch_photo(email: str = Query(min_length=3,max_length=254), day: str = DAY, kind: str = KIND, account=Depends(coordinator)):
+    return photo_answer('JOIN coordinator_batches o ON o.class_code=s.class_code WHERE o.coordinator_id=%s AND s.email=%s AND r.work_date=%s',
+                        (account['id'],email.strip().lower(),day),kind)
 
 
 @router.get('/api/student/attendance')

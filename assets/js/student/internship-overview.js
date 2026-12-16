@@ -42,6 +42,7 @@ function initStudentInternshipOverview(me, mine, myTasks, mySub, renderNotifs){
     }
     // The same postings and skills Job Matching scores. A database account's postings come from the server (the copy in
     // this browser holds only the samples), and alumni add the skills of the approved OJT lines they show.
+    let topMatchScore = null;
     async function topMatchInputs(me){
         if(!me.databaseAccount) return [jobDetails, jmSkills(me)];
         const list = Object.fromEntries((await window.ICStudentApi.postings()).filter(job => job.status !== 'closed').map(job => [job.id, job]));
@@ -113,14 +114,15 @@ function initStudentInternshipOverview(me, mine, myTasks, mySub, renderNotifs){
             const tile = stats[3].querySelector('.text-2xl'), ai = window.ICCore && window.ICCore.aiMatching;
             tile.textContent = '…';
             if(ai) stats[3].title = ai.SCORE_NOTE;
-            topMatchInputs(me).then(([list, skills]) => {
+            // Scored once per page load: the page redraws while the signed letters load, and each redraw must not fetch
+            // the postings and ask the AI service again (QA M7).
+            topMatchScore = topMatchScore || topMatchInputs(me).then(([list, skills]) => {
                 const jobs = Object.fromEntries(Object.entries(list).filter(([, j]) => isInternshipJob(j) !== (me.status === 'alumni')));
                 const postings = ai ? ai.buildPostings(jobs) : [];
                 if(!ai || !skills.length || !postings.length) throw new Error('Nothing to score.');
                 return ai.rankJobs(skills, postings);
-            })
-                .then(scores => { tile.textContent = ai.percentText(Math.max(...scores.values())) || '—'; })
-                .catch(() => { tile.textContent = '—'; });
+            }).then(scores => ai.percentText(Math.max(...scores.values())) || '—', () => '—');
+            topMatchScore.then(text => { tile.textContent = text; });
         }
         renderNotifs();
     }

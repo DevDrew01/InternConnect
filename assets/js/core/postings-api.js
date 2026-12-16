@@ -19,6 +19,13 @@
       return body;
     }finally{ clearTimeout(timer); }
   }
+  // One stored attendance photo (QA M7), fetched with the session cookie and shown as a blob: address.
+  root.ICAttendancePhoto = async link => {
+    if(!/^\/api\/(student|coordinator)\/attendance\/photo\?/.test(String(link))) throw new Error('Not a photo link.');
+    const response = await fetch(base + link, {credentials: 'include'});
+    if(!response.ok) throw Object.assign(new Error('The photo could not be loaded.'), {status: response.status});
+    return URL.createObjectURL(await response.blob());
+  };
   root.ICAuthApi = {
     login: (email, password) => request('/api/auth/login', {method:'POST', body:JSON.stringify({email, password})}),
     // Sign-up page 1: is this class code open? Returns only program, school, theme and coordinator name.
