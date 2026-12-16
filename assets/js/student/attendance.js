@@ -240,7 +240,7 @@ function initStudentAttendanceRecords(me, mine){
         const p = mine();
         const recs = ['Deployed', 'Hours complete', 'Completed'].includes(p.status) ? internAttendance(p) : [];
         if(!recs.length){
-            body.innerHTML = '<tr><td colspan="7" class="px-5 py-6 text-center text-[12.5px] text-slate-400">' + (['Deployed', 'Hours complete'].includes(p.status) ? 'No clock-ins yet.' : 'Attendance starts after your coordinator confirms your deployment.') + '</td></tr>';
+            body.innerHTML = '<tr><td colspan="7" class="px-5 py-6 text-center text-[12.5px] text-slate-400"><div class="table-empty-note">' + (['Deployed', 'Hours complete'].includes(p.status) ? 'No clock-ins yet.' : 'Attendance starts after your coordinator confirms your deployment.') + '</div></td></tr>';
             document.getElementById('attendanceStats').innerHTML = '';
             return;
         }

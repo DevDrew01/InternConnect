@@ -206,7 +206,7 @@ function initStudentJobs({currentUserRecord, isAlumni, session, show, hide, toas
     tbody.innerHTML = apps.length ? apps.map(a => { const st = jobAppStatus(a, me);
       const badge = a.databaseApplication || !a.internship ? jobBadge(st) : st === 'Cancelled' ? '<span class="text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">Cancelled</span>' : placementBadge(st);
       return '<tr><td class="px-5 py-3 text-slate-700">' + esc(a.title) + '</td><td class="px-5 py-3 text-slate-600">' + esc(a.company) + '</td><td class="px-5 py-3 text-slate-500">' + formatDate(a.date) + '</td><td class="px-5 py-3">' + badge + '</td></tr>'; }).join('')
-      : '<tr><td colspan="4" class="px-5 py-6 text-center text-[12.5px] text-slate-400">No applications yet. Apply to a job above.</td></tr>';
+      : '<tr><td colspan="4" class="px-5 py-6 text-center text-[12.5px] text-slate-400"><div class="table-empty-note">No applications yet. Apply to a job above.</div></td></tr>';
   }
   async function loadAiMatchScores(){
     const me = session() || {};

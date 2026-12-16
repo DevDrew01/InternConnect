@@ -157,15 +157,15 @@ if(document.body.dataset.ppage) (async function(){
           + '<div class="' + card + ' overflow-x-auto"><div class="px-5 py-3.5 border-b border-slate-200"><div class="font-semibold text-sm text-slate-900">Your interns</div><div class="text-[11.5px] text-slate-400">View only. Schedules, attendance reviews and completion are handled by the OJT coordinator.</div></div>'
           + '<table class="w-full text-[12.5px]"><thead class="bg-slate-50"><tr>' + th('Intern') + th('Status') + th('Hours') + th('Schedule') + th('Attendance') + th('') + '</tr></thead><tbody class="divide-y divide-slate-100">'
           + (interns.length ? interns.map(p => '<tr><td class="px-4 py-3 font-medium text-slate-900">' + esc(p.name) + '</td><td class="px-4 py-3">' + placementBadge(p.status) + '</td><td class="px-4 py-3 text-slate-600 whitespace-nowrap">' + (p.hours || 0) + ' / ' + (p.requiredHours || REQUIRED_HOURS) + '</td>'
-              + '<td class="px-4 py-3 text-slate-600">' + (p.status === 'Accepted' ? 'Starts after deployment' : esc(sched(p))) + '</td><td class="px-4 py-3 text-slate-600">' + att(p) + '</td>'
+              + '<td class="px-4 py-3 text-slate-600 min-w-[180px]">' + (p.status === 'Accepted' ? 'Starts after deployment' : esc(sched(p))) + '</td><td class="px-4 py-3 text-slate-600 min-w-[180px]">' + att(p) + '</td>'
               + '<td class="px-4 py-3 text-right"><a href="' + pages.pvault + '?intern=' + encodeURIComponent(p.name) + '" class="text-[11.5px] font-medium text-sky-600 hover:text-sky-700 whitespace-nowrap"><i class="fa-solid fa-folder-open mr-1"></i>Files</a></td></tr>').join('')
-            : '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">No interns at ' + esc(company) + ' yet.</td></tr>') + '</tbody></table></div>'
+            : '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400"><div class="table-empty-note">No interns at ' + esc(company) + ' yet.</div></td></tr>') + '</tbody></table></div>'
           + '<div class="' + card + ' overflow-x-auto"><div class="px-5 py-3.5 border-b border-slate-200"><div class="font-semibold text-sm text-slate-900">Students applying to ' + esc(company) + '</div><div class="text-[11.5px] text-slate-400">Endorsed students need your signed acceptance letter in the vault.</div></div>'
           + '<table class="w-full text-[12.5px]"><thead class="bg-slate-50"><tr>' + th('Student') + th('Position') + th('Status') + th('') + '</tr></thead><tbody class="divide-y divide-slate-100">'
           + (applying.length ? applying.map(p => '<tr><td class="px-4 py-3 font-medium text-slate-900">' + esc(p.name) + '</td><td class="px-4 py-3 text-slate-600">' + esc(p.position || '—') + '</td><td class="px-4 py-3">' + placementBadge(p.status) + '</td>'
               + '<td class="px-4 py-3 text-right whitespace-nowrap"><button data-resume="' + esc((p.email || p.name).toLowerCase()) + '" data-name="' + esc(p.name) + '" class="' + btn + 'text-sky-600 bg-sky-50 hover:bg-sky-100">View resume</button>'
               + (p.status === 'Endorsed' ? '<a href="' + pages.pvault + '?intern=' + encodeURIComponent(p.name) + '" class="ml-2 ' + btn + 'text-white bg-sky-600 hover:bg-sky-700">Upload acceptance</a>' : '') + '</td></tr>').join('')
-            : '<tr><td colspan="4" class="px-4 py-6 text-center text-slate-400">No applications in process.</td></tr>') + '</tbody></table></div>';
+            : '<tr><td colspan="4" class="px-4 py-6 text-center text-slate-400"><div class="table-empty-note">No applications in process.</div></td></tr>') + '</tbody></table></div>';
     }
 
     if(page === 'vault'){
