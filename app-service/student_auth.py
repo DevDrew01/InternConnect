@@ -4,6 +4,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from session_cookies import session_token, clear_session
 from pydantic import BaseModel, Field, field_validator
@@ -18,13 +19,21 @@ STUDENT_QUERY = ('SELECT a.*,b.program,b.school,b.theme,b.status AS batch_status
                  'FROM student_accounts a JOIN student_batches b ON b.code=a.class_code '
                  'LEFT JOIN student_alumni al ON al.student_id=a.id ')
 # Any ordinary address: name@domain.tld, with any top-level domain (.com.ph, .org, .net, .ph ...).
-EMAIL_PATTERN = re.compile(r'[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)*\.[A-Za-z]{2,}')
+# Plain ASCII only: emoji, accents, full-width letters, zero-width or direction-changing characters would let two
+# look-alike addresses become two accounts, and mail services cannot deliver to them. No dot at either end of the part
+# before the @ and no two dots in a row.
+EMAIL_PATTERN = re.compile(r"(?!\.)(?!.*\.\.)[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}(?<!\.)@"
+                           r'(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}')
+EMAIL_MESSAGE = 'Use a valid email address with letters, numbers and . _ - + only (no emoji or accents).'
+HIDDEN_CHARACTERS = {'Cc', 'Cf', 'Cs', 'Co', 'Cn', 'Zl', 'Zp'}   # control, invisible, direction-changing, unassigned
 
 
 def plain_text(value):
     """Names are shown on many screens, so a name never needs angle brackets. Refusing them stops a sign-up name from being read as markup."""
     if '<' in value or '>' in value:
         raise ValueError('Do not use the characters < or > here.')
+    if any(unicodedata.category(character) in HIDDEN_CHARACTERS for character in value):
+        raise ValueError('Remove hidden or control characters (emoji and accents are fine).')
     return value
 
 
@@ -206,7 +215,7 @@ class RegistrationProfile(BaseModel):
         if not value and info.field_name != 'email':
             return ''
         if not EMAIL_PATTERN.fullmatch(value):
-            raise ValueError('Use a valid email address.')
+            raise ValueError(EMAIL_MESSAGE)
         return value
 
     @field_validator('name', 'classCode')

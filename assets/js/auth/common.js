@@ -118,7 +118,10 @@ function passwordRequirements(password){
 
 
 
-// Any ordinary address (company.com.ph, .org, .net, .ph ...). Same rule as the server (student_auth.EMAIL_PATTERN).
+// Any ordinary ASCII address (company.com.ph, .org, .net, .ph ...). Same rule as the server (student_auth.EMAIL_PATTERN):
+// no emoji, accents or hidden characters, which would let look-alike addresses become separate accounts.
 function registrationEmailError(email){
-    return /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)*\.[A-Za-z]{2,}$/.test(email) ? '' : 'Use a valid email address.';
+    const ok = /^(?!\.)(?!.*\.\.)[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/.test(email)
+        && !email.split('@')[0].endsWith('.');
+    return ok ? '' : 'Use a valid email address with letters, numbers and . _ - + only (no emoji or accents).';
 }
