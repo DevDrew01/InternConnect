@@ -1,7 +1,10 @@
 {
-  "_notes": "School settings (PLAN.md Phase 11). One installation per school; edit this file for another school. Times are always Philippine time (UTC+8). The GPS accuracy limit is the IC_GPS_ACCURACY_LIMIT_M setting, not this file. Required hours here are defaults: a coordinator can change their own program's hours in Classes.",
+  "_notes": "School settings (PLAN.md Phase 11). One installation per school; edit this file for another school. Times are always Philippine time (UTC+8). The GPS accuracy limit is the IC_GPS_ACCURACY_LIMIT_M setting, not this file. controller is the school that answers for the data (named in the privacy notice); privacyContact is who people ask about their data (put the data protection officer's email here); retentionYears is how long OJT records are kept after graduation. Required hours here are defaults: a coordinator can change their own program's hours in Classes.",
   "name": "PHINMA - St. Jude College Dasmariñas Cavite",
   "shortName": "PHINMA SJCDC",
+  "controller": "PHINMA - St. Jude College Dasmariñas Cavite",
+  "privacyContact": "your OJT coordinator or the school's data protection officer",
+  "retentionYears": 5,
   "emailDomain": "phinmaed.com",
   "logos": {
     "left": "assets/img/phinma-sjcdc-logo-left.png",

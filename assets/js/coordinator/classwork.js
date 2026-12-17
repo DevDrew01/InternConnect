@@ -3,7 +3,7 @@ const taskLocked = (t) => t.turnedIn > 0 || t.approvedLogs > 0;
 
 const repeatLabel = (r) => ['Friday', 'Monday'].includes(r) ? 'Repeats every ' + r : 'Repeats ' + r.charAt(0).toLowerCase() + r.slice(1);
 
-const LOCKED_REASON = 'This task already has submissions, so it is kept as an OJT record for 5 years. Archive it instead.';
+const lockedReason = () => 'This task already has submissions, so it is kept as an OJT record for ' + window.ICSchool.retentionYears() + ' years. Archive it instead.';
 
 function taskMenuItem(act, icon, label, opts){
     opts = opts || {};
@@ -14,7 +14,7 @@ function taskMenuItem(act, icon, label, opts){
 function taskCard(t){
     const status = TASK_STATUS[t.status] || TASK_STATUS.open;
     const done = t.turnedIn >= t.total;
-    const del = taskMenuItem('delete', 'fa-trash', 'Delete', {danger: true, blocked: taskLocked(t) ? LOCKED_REASON : ''});
+    const del = taskMenuItem('delete', 'fa-trash', 'Delete', {danger: true, blocked: taskLocked(t) ? lockedReason() : ''});
     const menu = t.status === 'archived'
         ? taskMenuItem('restore', 'fa-rotate-left', 'Restore') + del
         : taskMenuItem('edit', 'fa-pen', 'Edit') + taskMenuItem('duplicate', 'fa-copy', 'Duplicate')

@@ -46,9 +46,19 @@ def problems(env=None) -> list[str]:
     return found
 
 
+def school_problems(school) -> list[str]:
+    """What the school's settings file must say before real people sign up (PLAN.md Phase 17B)."""
+    found = []
+    if not (school.get('privacyContact') or '').strip():
+        found.append('assets/school.json must name a "privacyContact" (who people ask about their data, for example the '
+                     'data protection officer\'s email); the privacy notice shows it.')
+    return found
+
+
 def check_or_stop(env=None):
     """Raise at start-up when IC_ENV=production and something is missing."""
     if production(env):
-        found = problems(env)
+        import school_settings   # reads IC_SCHOOL_FILE, which the same env may name
+        found = problems(env) + school_problems(school_settings.SCHOOL)
         if found:
             raise RuntimeError('The app API is not ready for production:\n- ' + '\n- '.join(found))

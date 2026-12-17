@@ -161,11 +161,21 @@ def public_student(account):
 PRIVACY_NOTICE_VERSION = '2026-12-15'
 
 
+def notice_version():
+    """The notice wording version plus a short fingerprint of what the school file adds (controller, contact, years),
+    so the audit entry says exactly which notice was accepted."""
+    import hashlib
+    import school_settings
+    s = school_settings.SCHOOL
+    mark = hashlib.sha256('|'.join([s['controller'], s['privacyContact'], str(s['retentionYears'])]).encode()).hexdigest()[:8]
+    return f'{PRIVACY_NOTICE_VERSION}+{mark}'
+
+
 def record_consent(cursor, class_code, role, account_id):
     """Keep proof that the new account accepted the privacy notice, in the same transaction as the account."""
     from audit import record   # audit imports the sign-up modules
     record(cursor, class_code, role, account_id, account_id if role == 'student' else 0, f'account-{account_id}',
-           f'Accepted the privacy notice of {PRIVACY_NOTICE_VERSION}')
+           f'Accepted the privacy notice of {notice_version()}')
 
 
 class RegistrationProfile(BaseModel):

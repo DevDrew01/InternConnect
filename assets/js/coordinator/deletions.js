@@ -45,7 +45,7 @@ let databaseDeletions = null, deletionsError = false;
 const isoDay = value => (value || '').slice(0, 10);
 function databaseDeletionCard(r){
     const initials = r.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
-    const keep = r.keepUntil ? formatDate(r.keepUntil) : '5 years after graduation';
+    const keep = r.keepUntil ? formatDate(r.keepUntil) : window.ICSchool.retentionYears() + ' years after graduation';
     const head = '<div class="flex items-center justify-between gap-3 flex-wrap"><div class="flex items-center gap-3">'
         + '<div class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 text-[12px] font-semibold flex items-center justify-center">' + esc(initials) + '</div>'
         + '<div><div class="font-semibold text-slate-900 text-sm">' + esc(r.name) + ' <span class="text-slate-400 font-normal">(Alumni)</span></div>'
@@ -102,7 +102,7 @@ async function decideDatabaseDeletion(btn){
     }
     if(act === 'approve'){
         const r = databaseDeletions.find(x => String(x.studentId) === id) || {};
-        if(!await askConfirm('Delete the profile, resume and job-matching data of ' + (r.name || 'this alumnus') + '?\n\nThe OJT record stays read-only until ' + (r.keepUntil ? formatDate(r.keepUntil) : '5 years after graduation') + '. This cannot be undone.')) return;
+        if(!await askConfirm('Delete the profile, resume and job-matching data of ' + (r.name || 'this alumnus') + '?\n\nThe OJT record stays read-only until ' + (r.keepUntil ? formatDate(r.keepUntil) : window.ICSchool.retentionYears() + ' years after graduation') + '. This cannot be undone.')) return;
     }
     if(!['hold', 'resume', 'approve'].includes(action)) return;
     btn.disabled = true;

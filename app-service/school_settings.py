@@ -61,7 +61,20 @@ def validate(data):
     meters = data.get('geofenceMeters')
     if isinstance(meters, bool) or not isinstance(meters, int) or not 10 <= meters <= 5000:
         raise SettingsError('"geofenceMeters" must be a whole number from 10 to 5000.')
-    return {'name': _text(data, 'name'), 'shortName': _text(data, 'shortName', 100), 'emailDomain': domain,
+    name = _text(data, 'name')
+    # Privacy notice (PLAN.md Phase 17B): the school is the data controller; both fields are optional here and
+    # required in production (production.school_problems). retentionYears is how long OJT records are kept.
+    controller = data.get('controller', name)
+    contact = data.get('privacyContact', '')
+    if not isinstance(controller, str) or not controller.strip() or len(controller) > 200:
+        raise SettingsError('"controller" must be a non-empty text of at most 200 characters.')
+    if not isinstance(contact, str) or len(contact) > 200 or '<' in contact + controller or '>' in contact + controller:
+        raise SettingsError('"privacyContact" must be text of at most 200 characters, without < or >.')
+    years = data.get('retentionYears', 5)
+    if isinstance(years, bool) or not isinstance(years, int) or not 1 <= years <= 20:
+        raise SettingsError('"retentionYears" must be a whole number of years from 1 to 20.')
+    return {'name': name, 'shortName': _text(data, 'shortName', 100), 'emailDomain': domain,
+            'controller': controller.strip(), 'privacyContact': contact.strip(), 'retentionYears': years,
             'logos': {'left': left, 'right': right}, 'programs': clean,
             'requiredHours': _hours(data.get('requiredHours'), '"requiredHours"'), 'geofenceMeters': meters}
 

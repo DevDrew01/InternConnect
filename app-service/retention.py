@@ -18,11 +18,12 @@ from datetime import date, timedelta
 import json
 import secrets
 
+import school_settings
 from audit import record
 from localtime import today
 from security import hash_password
 
-YEARS = 5
+YEARS = school_settings.SCHOOL['retentionYears']   # years after graduation (assets/school.json, default 5)
 FORMER = 'Former intern'
 REMOVED_FILE = json.dumps({'name': 'removed', 'data': ''})
 LOCATION_KEYS = ('photoIn', 'photoOut', 'lat', 'lng', 'latOut', 'lngOut', 'captureCode')

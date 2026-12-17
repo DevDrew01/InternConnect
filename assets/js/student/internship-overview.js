@@ -8,7 +8,7 @@ function initStudentInternshipOverview(me, mine, myTasks, mySub, renderNotifs){
         'Accepted': 'Accepted! Waiting for your coordinator to confirm your start date and schedule.',
         'Deployed': 'You can clock in and out on the Attendance page.',
         'Hours complete': 'Hours complete. Waiting for your supervisor evaluation.',
-        'Completed': 'OJT completed. Your records are kept for 5 years after completion.',
+        get 'Completed'(){ return 'OJT completed. Your records are kept for ' + window.ICSchool.retentionYears() + ' years after completion.'; },
         'Withdrawn': 'Your OJT was withdrawn. Talk to your coordinator.'
     };
 
@@ -25,7 +25,7 @@ function initStudentInternshipOverview(me, mine, myTasks, mySub, renderNotifs){
         renderStudentOverview();
     }
     function databaseDeletionCard(){
-        const keepText=dataRequest.keepUntil?'until <strong>'+formatDate(dataRequest.keepUntil)+'</strong>':'for 5 years after you graduate';
+        const keepText=dataRequest.keepUntil?'until <strong>'+formatDate(dataRequest.keepUntil)+'</strong>':'for ' + window.ICSchool.retentionYears() + ' years after you graduate';
         const r=dataRequest.request;
         if(dataRequest.state==='loading')return card('My data','<p role="status" class="text-[12.5px] text-slate-400">Loading…</p>');
         if(dataRequest.state==='error')return card('My data','<p class="text-[12.5px] text-slate-500">Your request could not be loaded.</p><button type="button" data-retry-deletion class="text-[12px] text-sky-700 mt-2">Try again</button>');

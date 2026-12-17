@@ -4,7 +4,7 @@ const NEXT_HINT = {
     'Endorsed': "Waiting for the company's signed acceptance letter.",
     'Accepted': 'Confirm deployment on the Placements page to start attendance monitoring.',
     'Hours complete': 'Upload the supervisor evaluation, then mark the intern as completed in the Roster.',
-    'Withdrawn': 'Withdrawn. Records are kept for 5 years.'
+    get 'Withdrawn'(){ return 'Withdrawn. Records are kept for ' + window.ICSchool.retentionYears() + ' years.'; }
 };
 
 // Why a clock event was flagged (database records): low GPS accuracy, missing photo, ... The distance line already
@@ -74,7 +74,7 @@ function attendanceCard(p, deployed){
         + '<th class="px-3 py-2 font-semibold">Date</th><th class="px-3 py-2 font-semibold">Time in</th><th class="px-3 py-2 font-semibold">Time out</th><th class="px-3 py-2 font-semibold">Location</th><th class="px-3 py-2 font-semibold">Hours</th><th class="px-3 py-2 font-semibold">Status</th><th class="px-3 py-2 font-semibold"></th>'
         + '</tr></thead><tbody class="divide-y divide-slate-100">' + (rows || '<tr><td colspan="7" class="px-3 py-6 text-center text-[12.5px] text-slate-400"><div class="table-empty-note">No records match this filter.</div></td></tr>') + '</tbody></table></div>'
         + (list.length > 10 ? '<div class="text-center mt-2"><button data-pf-act="att-all" class="text-[11.5px] font-semibold text-sky-600 hover:text-sky-700">' + (attShowAll ? 'Show latest 10' : 'Show all ' + list.length + ' days') + '</button></div>' : '')
-        + '<p class="text-[11px] text-slate-400 mt-3"><i class="fa-solid fa-shield-halved mr-1"></i>Checked at clock-in and clock-out: GPS against the ' + siteFor(p).radius + ' m company geofence, server timestamp, and a live camera photo (gallery uploads are not accepted). Location is not tracked in between. Photos and GPS stay with the OJT record for 5 years after completion. Holidays are set on the Attendance page and are not counted as absences; rejected clock-ins are not counted in the hours. Signed DTR scans are under Requirements.</p>';
+        + '<p class="text-[11px] text-slate-400 mt-3"><i class="fa-solid fa-shield-halved mr-1"></i>Checked at clock-in and clock-out: GPS against the ' + siteFor(p).radius + ' m company geofence, server timestamp, and a live camera photo (gallery uploads are not accepted). Location is not tracked in between. Photos and GPS stay with the OJT record for ' + window.ICSchool.retentionYears() + ' years after completion. Holidays are set on the Attendance page and are not counted as absences; rejected clock-ins are not counted in the hours. Signed DTR scans are under Requirements.</p>';
     return wrap(summary + table, right);
 }
 function scheduleCard(p, deployed){

@@ -1,6 +1,7 @@
 // School settings (PLAN.md Phase 11). assets/school.json holds the school's name, email ending, export logos,
-// programs with their default required hours, and the default attendance distance. Each page keeps St. Jude's text
-// in its HTML, so it still reads correctly if the file cannot load; a list is only rebuilt when the file differs.
+// programs with their default required hours, the default attendance distance, and the privacy notice details. Pages
+// carry no school name of their own (PLAN.md Phase 17A): school lists are filled from the file, and the sign-in
+// session fills the school name. A list is only rebuilt when the file differs.
 // The required hours a coordinator set for the program come from the API and win over the file's default.
 (function () {
     'use strict';
@@ -44,6 +45,9 @@
         document.querySelectorAll('select[data-school-name]').forEach(select => fill(select, [{value: s.shortName, text: s.name}]));
         document.querySelectorAll('input[data-school-email]').forEach(input => { input.placeholder = 'you@' + s.emailDomain; });
         document.querySelectorAll('[data-school-email-domain]').forEach(el => { el.textContent = '@' + s.emailDomain; });
+        document.querySelectorAll('[data-school-controller]').forEach(el => { el.textContent = s.controller; });
+        document.querySelectorAll('[data-school-privacy-contact]').forEach(el => { if(s.privacyContact) el.textContent = s.privacyContact; });
+        document.querySelectorAll('[data-school-retention-years]').forEach(el => { el.textContent = s.retentionYears; });
         logo(window.ICExportLogoLeft, s.logos.left);
         logo(window.ICExportLogoRight, s.logos.right);
         return s;
@@ -51,6 +55,8 @@
 
     window.ICSchool = {
         settings: null,
+        // Years OJT records are kept after graduation (assets/school.json); 5 until the file has loaded.
+        retentionYears: () => (window.ICSchool.settings && window.ICSchool.settings.retentionYears) || 5,
         programHours: program => window.ICSchool.settings ? programHours(window.ICSchool.settings, program) : REQUIRED_HOURS,
         // The program's required hours from the API (the coordinator's value, or the file's default).
         useHours(hours){
