@@ -403,7 +403,9 @@ def photo_answer(where,args,kind):
     header,_,data=str(photo).partition(',')
     if not header.startswith('data:image/') or ';base64' not in header:
         raise HTTPException(404,'There is no photo for this day.')
-    return Response(base64.b64decode(data),media_type=header[5:].split(';')[0],headers={'Cache-Control':'private, max-age=600'})
+    # no-store: the intern's address does not say whose photo it is, so a browser cache would show one intern's photo to
+    # the next person who signs in on the same computer. The page keeps each photo itself while it is open.
+    return Response(base64.b64decode(data),media_type=header[5:].split(';')[0],headers={'Cache-Control':'no-store'})
 
 
 DAY=Query(alias='date',pattern=r'^\d{4}-\d{2}-\d{2}$')
