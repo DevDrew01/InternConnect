@@ -2,7 +2,7 @@
 
 Phones allow the camera and location only on HTTPS pages, so the normal local site (http://127.0.0.1:5500) cannot test
 time in. This script serves pages/ and assets/ over HTTPS on this PC's Wi-Fi address and passes /app-api/ to the app
-API (8001) and /ai-api/ to the AI service (8000), the same layout as deploy/nginx-internconnect.conf.
+API (8001) and /ai-api/ to the AI service (8000), the same layout as deploy/nginx-school.conf.
 
 Start the servers first (.\\start-local.cmd), then:
 

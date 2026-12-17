@@ -24,6 +24,9 @@ def main():
     for name, text in (('deactivate-coordinator', 'stop a coordinator from signing in and close their sessions'),
                        ('reactivate-coordinator', 'let a deactivated coordinator sign in again')):
         commands.add_parser(name, help=text).add_argument('--email', required=True)
+    check = commands.add_parser('check-production', help='check the settings of every school copy on a server (nothing is changed)')
+    check.add_argument('--folder', default='/etc/internconnect', help='folder with one sub-folder per school (app.env, school.json)')
+    check.add_argument('--database', action='store_true', help='also look for local test accounts in each school\'s database')
     commands.add_parser('verify-resume', help='check every approved resume bullet against its hash')
     retention = commands.add_parser('retention', help='list, or with --apply remove, the personal data of interns who graduated 5 or more years ago')
     retention.add_argument('--apply', action='store_true', help='remove the data (without it, only a list)')
@@ -52,6 +55,15 @@ def main():
         except KeyMissing as error:
             raise SystemExit(str(error)) from None
         print('Encrypted: ' + ', '.join(f'{count} {name}' for name, count in done.items()) + '.')
+        return
+    if args.command == 'check-production':
+        import server_check
+        found = server_check.run(args.folder, args.database)
+        for line in found:
+            print('PROBLEM ' + line)
+        print(f'{len(found)} problem(s) found.' if found else 'Every school copy is ready.')
+        if found:
+            raise SystemExit(1)
         return
     if args.command == 'dev-accounts':
         from dev_accounts import run

@@ -65,7 +65,7 @@ http://127.0.0.1:5500. With the servers running (`.\start-local.cmd`), run:
 
 and open the address it prints on a phone on the same Wi-Fi. It serves `pages/` and
 `assets/` over HTTPS and passes `/app-api/` and `/ai-api/` to the two services, the same
-layout as `deploy/nginx-internconnect.conf`. The certificate is made on this PC
+layout as `deploy/nginx-school.conf`. The certificate is made on this PC
 (`.local\phone-preview\`), so the phone warns once that the connection is not private:
 choose Advanced, then continue. The first time, Windows asks whether Python may use the
 network: allow it on private networks only (the Wi-Fi must be set to Private). Anyone on

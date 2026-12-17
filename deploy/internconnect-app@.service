@@ -1,0 +1,23 @@
+# App API, one instance per school (PLAN.md Phase 17C). The text after @ is the school's folder name under /etc/internconnect,
+# for example "stjude": /etc/internconnect/stjude/app.env holds that school's port, database and keys.
+# Listens on 127.0.0.1 only; nginx is the only way in. Copy to /etc/systemd/system/, then for each school:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now internconnect-app@stjude
+[Unit]
+Description=InternConnect app API (%i)
+After=network.target mysql.service internconnect-ai.service
+
+[Service]
+User=internconnect
+Group=internconnect
+WorkingDirectory=/opt/internconnect
+EnvironmentFile=/etc/internconnect/%i/app.env
+ExecStart=/opt/internconnect/ai-service/.venv/bin/python -m uvicorn main:app --app-dir app-service --host 127.0.0.1 --port ${IC_PORT} --workers 2
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
