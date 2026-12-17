@@ -49,3 +49,38 @@ function askInput(message, value){
         box.focus(); box.select();
     });
 }
+
+// Windows the pages draw themselves (a fixed full-screen cover with a panel): tell a screen reader they are dialogs,
+// move the keyboard into one when it opens, and let Escape press its Close button (QA L1).
+(function(){
+    if(typeof document === 'undefined') return;
+    const isCover = el => el.nodeType === 1 && el.classList.contains('fixed') && el.classList.contains('inset-0') && !el.hasAttribute('data-ask');
+    const shown = el => !el.classList.contains('hidden') && el.getClientRects().length > 0;
+    const tag = el => {
+        if(!isCover(el) || el.hasAttribute('role')) return;
+        el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+        const title = el.querySelector('h1,h2,h3,h4');
+        if(title){ if(!title.id) title.id = (el.id || 'dialog') + 'Title'; el.setAttribute('aria-labelledby', title.id); }
+    };
+    const focusFirst = el => {
+        const target = el.querySelector('input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled])')
+            || el.querySelector('button:not([aria-label="Close"]):not([disabled])') || el.querySelector('button');
+        if(target && !el.contains(document.activeElement)) target.focus();
+    };
+    const watch = new MutationObserver(changes => changes.forEach(change => {
+        if(change.type === 'attributes'){ if(isCover(change.target) && shown(change.target) && change.oldValue && /\bhidden\b/.test(change.oldValue)) focusFirst(change.target); return; }
+        change.addedNodes.forEach(node => { if(node.nodeType !== 1) return; tag(node); node.querySelectorAll?.('.fixed.inset-0').forEach(tag); });
+    }));
+    const start = () => {
+        document.querySelectorAll('.fixed.inset-0').forEach(tag);
+        watch.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true});
+    };
+    if(document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+    document.addEventListener('keydown', event => {
+        if(event.key !== 'Escape' || event.defaultPrevented) return;
+        const open = [...document.querySelectorAll('.fixed.inset-0')].filter(el => isCover(el) && shown(el));
+        const top = open[open.length - 1];
+        const close = top && (top.querySelector('[aria-label="Close"]') || top.querySelector('[data-photo-close]'));
+        if(close){ event.preventDefault(); close.click(); }
+    });
+})();
